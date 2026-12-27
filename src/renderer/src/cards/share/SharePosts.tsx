@@ -117,43 +117,63 @@ export function SharePosts({
       style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
     >
       <Switch label={m.cardSharePosts()} checked={on} onChange={toggle} />
-      <figure
+      <div
         style={{
-          margin: 0,
-          border: "1px solid var(--line-1)",
-          borderRadius: "var(--radius-m)",
-          overflow: "hidden",
-          background: "var(--bg-1)",
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "var(--space-2) var(--space-4)",
+          alignItems: "flex-start",
         }}
       >
-        <img
-          src={`data:image/jpeg;base64,${shown.picture}`}
-          alt={m.cardSharePostsPicture({ title: shown.title })}
-          width={1200}
-          height={630}
-          style={{ display: "block", width: "100%", height: "auto" }}
-        />
-        <figcaption
-          dir="auto"
-          style={{ display: "grid", gap: 2, padding: "var(--space-2) var(--space-3)" }}
+        <figure
+          style={{
+            flex: "0 1 440px",
+            minWidth: 0,
+            margin: 0,
+            border: "1px solid var(--line-1)",
+            borderRadius: "var(--radius-m)",
+            overflow: "hidden",
+            background: "var(--bg-1)",
+          }}
         >
-          <span
-            data-share-posts-title=""
-            style={{ fontSize: "var(--text-sm)", color: "var(--fg-1)" }}
+          <img
+            src={`data:image/jpeg;base64,${shown.picture}`}
+            alt={m.cardSharePostsPicture({ title: shown.title })}
+            width={1200}
+            height={630}
+            style={{ display: "block", width: "100%", height: "auto" }}
+          />
+          <figcaption
+            dir="auto"
+            style={{ display: "grid", gap: 2, padding: "var(--space-2) var(--space-3)" }}
           >
-            {shown.title}
-          </span>
-          <span style={QUIET}>{shown.description}</span>
-        </figcaption>
-      </figure>
-      <p data-share-posts-says="" style={QUIET}>
-        {sentence(shown, on)}
-      </p>
-      {owed ? (
-        <p data-share-posts-owed={owed} style={{ ...QUIET, color: "var(--fg-1)" }}>
-          {owed === "add" ? m.cardSharePostsAdd() : m.cardSharePostsRemove()}
-        </p>
-      ) : null}
+            <span
+              data-share-posts-title=""
+              style={{ fontSize: "var(--text-sm)", color: "var(--fg-1)" }}
+            >
+              {shown.title}
+            </span>
+            <span style={QUIET}>{shown.description}</span>
+          </figcaption>
+        </figure>
+        <div
+          style={{
+            flex: "1 1 220px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--space-2)",
+          }}
+        >
+          <p data-share-posts-says="" style={QUIET}>
+            {sentence(shown, on)}
+          </p>
+          {owed ? (
+            <p data-share-posts-owed={owed} style={{ ...QUIET, color: "var(--fg-1)" }}>
+              {owed === "add" ? m.cardSharePostsAdd() : m.cardSharePostsRemove()}
+            </p>
+          ) : null}
+        </div>
+      </div>
     </section>
   );
 }
