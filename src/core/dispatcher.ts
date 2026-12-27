@@ -1210,6 +1210,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-links:preview": (cardId, choices, look) =>
       services.cardLinks.preview(cardId, choices, look),
 
+    "inf:card-links:post": (cardId, choices, look) =>
+      services.cardLinks.post(cardId, choices, look),
+
+    "inf:card-links:post-switch": (on) => services.cardLinks.postSwitch(on),
+
     "inf:card-links:create": (cardId, choices, look) =>
       services.cardLinks.create(cardId, choices, look),
 

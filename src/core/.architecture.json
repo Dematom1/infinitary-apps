@@ -375,7 +375,7 @@
     {
       "name": "cardLinks",
       "path": "src/core/cardLinks",
-      "about": "Cards shared as links: the Share panel's copy, sealing, the first mate's fingerprint and the open links"
+      "about": "Cards shared as links: the Share panel's copy, sealing, each link's own preview, the first mate's fingerprint and the open links"
     },
     {
       "name": "usageReport",
@@ -478,7 +478,7 @@
     },
     {
       "name": "share service",
-      "about": "Infinitary's service that keeps sealed shared cards and relays their votes and notes"
+      "about": "Infinitary's service that keeps sealed shared cards, shows a link's preview and relays votes and notes"
     },
     {
       "name": "worker environments",
@@ -3100,7 +3100,7 @@
     {
       "from": "cardLinks",
       "to": "share service",
-      "why": "sends a sealed card on Create link and Update link, closes voting and ends links"
+      "why": "sends a sealed card and the preview the panel showed on Create link and Update link, closes voting and ends links"
     },
     {
       "from": "cardLinks",

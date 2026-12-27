@@ -59808,6 +59808,13 @@
                 },
                 "showDecision": {
                   "type": "boolean"
+                },
+                "preview": {
+                  "type": "string",
+                  "enum": [
+                    "kept",
+                    "unsure"
+                  ]
                 }
               },
               "required": [
@@ -59930,6 +59937,13 @@
               },
               "showDecision": {
                 "type": "boolean"
+              },
+              "preview": {
+                "type": "string",
+                "enum": [
+                  "kept",
+                  "unsure"
+                ]
               }
             },
             "required": [
@@ -60032,6 +60046,10 @@
                 "maxLength": 35
               },
               "seen": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "post": {
                 "type": "string",
                 "maxLength": 64
               }
@@ -60269,6 +60287,13 @@
                       },
                       "showDecision": {
                         "type": "boolean"
+                      },
+                      "preview": {
+                        "type": "string",
+                        "enum": [
+                          "kept",
+                          "unsure"
+                        ]
                       }
                     },
                     "required": [
@@ -60334,6 +60359,184 @@
               "refusal"
             ]
           }
+        ]
+      }
+    },
+    "inf:card-links:post": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          {
+            "type": "object",
+            "properties": {
+              "show": {
+                "maxItems": 512,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              "hide": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "leaveOut": {
+                "maxItems": 256,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30
+              }
+            },
+            "required": [
+              "show",
+              "hide",
+              "leaveOut",
+              "days"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "style": {
+                "type": "string",
+                "maxLength": 4194304
+              },
+              "language": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 35
+              },
+              "seen": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "post": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "style",
+              "language"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "offered": {
+                "type": "boolean",
+                "const": false
+              }
+            },
+            "required": [
+              "offered"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "offered": {
+                "type": "boolean",
+                "const": true
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "sealed": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "scripts",
+                  "failed"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 240
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "picture": {
+                "type": "string",
+                "maxLength": 409600
+              }
+            },
+            "required": [
+              "offered",
+              "on",
+              "title",
+              "description",
+              "picture"
+            ]
+          }
+        ]
+      }
+    },
+    "inf:card-links:post-switch": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "boolean"
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
         ]
       }
     },
@@ -60411,6 +60614,10 @@
               "seen": {
                 "type": "string",
                 "maxLength": 64
+              },
+              "post": {
+                "type": "string",
+                "maxLength": 64
               }
             },
             "required": [
@@ -60474,6 +60681,13 @@
                   },
                   "showDecision": {
                     "type": "boolean"
+                  },
+                  "preview": {
+                    "type": "string",
+                    "enum": [
+                      "kept",
+                      "unsure"
+                    ]
                   }
                 },
                 "required": [
@@ -60601,6 +60815,10 @@
               "seen": {
                 "type": "string",
                 "maxLength": 64
+              },
+              "post": {
+                "type": "string",
+                "maxLength": 64
               }
             },
             "required": [
@@ -60664,6 +60882,13 @@
                   },
                   "showDecision": {
                     "type": "boolean"
+                  },
+                  "preview": {
+                    "type": "string",
+                    "enum": [
+                      "kept",
+                      "unsure"
+                    ]
                   }
                 },
                 "required": [
@@ -60847,6 +61072,13 @@
                   },
                   "showDecision": {
                     "type": "boolean"
+                  },
+                  "preview": {
+                    "type": "string",
+                    "enum": [
+                      "kept",
+                      "unsure"
+                    ]
                   }
                 },
                 "required": [
@@ -222205,6 +222437,13 @@
                 },
                 "showDecision": {
                   "type": "boolean"
+                },
+                "preview": {
+                  "type": "string",
+                  "enum": [
+                    "kept",
+                    "unsure"
+                  ]
                 }
               },
               "required": [

@@ -16,17 +16,20 @@ import { ShareServiceClient } from "./shareService";
 
 /**
  * The plan's machine-checked rule (INF-14427, part 3): no part of a card is sent to the share service unless the author
- * pressed Create link or Update link. Bounded check: every sequence of up to three of the app's eleven card-link doors,
+ * pressed Create link or Update link. Bounded check: every sequence of up to three of the app's thirteen card-link doors,
  * run against the share service's stand-in over real HTTP, records each request and the door it came from; a request
  * that carries a copy - making a link or replacing its card - comes only from Create link or Update link, and every
  * other door sends at most whether sharing is open, a decision, or an end. A decision the page is told holds no word
- * the author hid, though the chosen label names one.
+ * the author hid, though the chosen label names one. What a link's own preview may hold, and when it leaves, is
+ * `linkPreview.sends.bounded.test.ts`'s rule.
  */
 
 type Door =
   | "view"
   | "card"
   | "preview"
+  | "post"
+  | "post-switch"
   | "create"
   | "update"
   | "end"
@@ -39,6 +42,8 @@ const DOORS: readonly Door[] = [
   "view",
   "card",
   "preview",
+  "post",
+  "post-switch",
   "create",
   "update",
   "end",
@@ -173,6 +178,8 @@ async function run(doors: readonly Door[]): Promise<Sent[]> {
     if (next === "view") links.view();
     else if (next === "card") await links.cardState(CARD.id);
     else if (next === "preview") links.preview(CARD.id, CHOICES, LOOK);
+    else if (next === "post") await links.post(CARD.id, CHOICES, LOOK);
+    else if (next === "post-switch") links.postSwitch(true);
     else if (next === "create") await links.create(CARD.id, CHOICES, seen());
     else if (next === "update") await links.update(linkId(), CHOICES, seen());
     else if (next === "end") await links.end(linkId());
@@ -224,8 +231,8 @@ describe("what the app sends to the share service", () => {
         checked += 1;
       }
     }
-    // 11 + 11² + 11³ sequences, counted so a narrowed loop fails; and copies did leave, so the check saw sends.
-    expect(checked).toBe(11 + 121 + 1331);
+    // 13 + 13² + 13³ sequences, counted so a narrowed loop fails; and copies did leave, so the check saw sends.
+    expect(checked).toBe(13 + 169 + 2197);
     expect(copies).toBeGreaterThan(0);
     expect(decisions).toBeGreaterThan(0);
   }, 240_000);

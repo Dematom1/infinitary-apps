@@ -545,6 +545,10 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     HIDDEN_WORD_MAX: physical("bounds each word each preview searches the whole card for; the field stops there, so hide the part that names it"),
     SHARE_STYLE_MAX: outside("the shared card's own bound on its stylesheet, which the share service carries; the window's card stylesheet is far below it"),
   },
+  "src/core/cardLinks/linkPreview.ts": {
+    POST_TITLE_MAX: outside("the share service refuses a longer title for a link's preview; a longer name is cut with an ellipsis, so share under a shorter one"),
+    POST_DESCRIPTION_MAX: outside("the share service refuses a longer description for a link's preview; the app's own sentences are far below it"),
+  },
   "src/shared/share/sharedCard.ts": {
     SHARED_CARD_MAX_BYTES: outside("the share service refuses a larger sealed card; share a card with smaller pictures"),
     SHARED_NOTE_MAX: outside("a longer note would pass the share service's sealed note bound; the box stops there, so reply to go on"),

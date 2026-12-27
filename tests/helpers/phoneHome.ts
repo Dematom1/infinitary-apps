@@ -108,7 +108,7 @@ import {
   seedPhoneSettings,
   seedRunningPhoneSettings,
 } from "./phoneSettings";
-import { phoneShareControls, startPhoneShare } from "./phoneShareCard";
+import { phonePreviewDrawer, phoneShareControls, startPhoneShare } from "./phoneShareCard";
 import { phoneSshControls } from "./phoneSsh";
 import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
@@ -215,6 +215,7 @@ export async function startPhoneHome(
     presence: { getStartAtLogin: () => false, setStartAtLogin: () => {}, setShowInDock: () => {} },
     voice: { modelReady: async () => false, ensureModel: async () => {} },
     keychain: absentKeychain,
+    linkPreview: phonePreviewDrawer,
     // INF-9469: keep the phone test home off the host disk so a filling CI disk never raises a warning.
     diskDiscovery: async (paths) => new Map(paths.map((path) => [path, null])),
     // INF-1109's phone approvals: real Secrets over disposable custody; this computer's confirmation counts each ask.
@@ -235,7 +236,7 @@ export async function startPhoneHome(
   const settingsRules = options.settings ? await seedRunningPhoneSettings(core) : {};
   const panels = phonePanelControls(core, frameLib);
   const launch = phoneLaunchWorld(core, userData, frameLib, () => connection.settled());
-  const sharing = phoneShareControls(core, () => shareStandIn.address);
+  const sharing = phoneShareControls(core, () => shareStandIn);
   const cardReads = phoneCardReadControls(core, async () => {
     sqlEntry ??= await bundleSqlProcess();
   });

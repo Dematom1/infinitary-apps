@@ -879,6 +879,8 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       get: () => invoke("inf:card-links:get"),
       card: (cardId) => invoke("inf:card-links:card", cardId),
       preview: (cardId, choices, look) => invoke("inf:card-links:preview", cardId, choices, look),
+      post: (cardId, choices, look) => invoke("inf:card-links:post", cardId, choices, look),
+      postSwitch: (on) => invoke("inf:card-links:post-switch", on),
       create: (cardId, choices, look) => invoke("inf:card-links:create", cardId, choices, look),
       update: (linkId, choices, look) => invoke("inf:card-links:update", linkId, choices, look),
       end: (linkId) => invoke("inf:card-links:end", linkId),

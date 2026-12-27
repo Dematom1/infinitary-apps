@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { LinkPreviewDrawer } from "@core/cardLinks/linkPreview";
 import type { Core } from "@core/index";
+import { openedPreview } from "./openedPreview";
 import { clearPhoneCards } from "./phoneCrewCards";
 import { shareService, shareViewer } from "./shareViewer";
 
@@ -13,9 +17,20 @@ const NAMED = "maple staircase 19";
 const VIEWER = "Ana";
 const NOTE = "Every week is too much for me";
 
+const PICTURES = join(import.meta.dirname, "..", "..");
+/**
+ * This home has no window to draw in, so every link's own picture is one the desktop app's page drew of "Sam wants your input"
+ * (tests/fixtures/pictures/link-preview.jpg); tests/e2e/card-share.spec.ts covers the drawing itself.
+ */
+export const phonePreviewDrawer: LinkPreviewDrawer = {
+  draw: async () => readFileSync(join(PICTURES, "tests/fixtures/pictures/link-preview.jpg")),
+  sealed: async () => readFileSync(join(PICTURES, "src/main/linkPreview/sealed.jpg")),
+};
+
 /** Starts the share service's stand-in the test home's computer shares to, never the real service, before the core starts. */
 export async function startPhoneShare() {
   const service = await shareService();
+  service.standIn.previews = true;
   process.env.INFINITARY_SHARE_SERVICE_URL = service.address;
   return service;
 }
@@ -25,9 +40,12 @@ export async function startPhoneShare() {
  * (ios/Infinitary/InfinitaryUITests/PhoneJourney+CardsShare.swift, android CardsShareJourney.kt). A first mate's
  * decision with a question and two choices names a file path and a door's password; the phone shares it through the computer, the share
  * service's stand-in takes the copy, and a person on the link's page votes and leaves a note, as the page's own protocol
- * sends them. `address` is the stand-in the test home's computer shares to.
+ * sends them. `service` is the stand-in the test home's computer shares to.
  */
-export function phoneShareControls(core: Core, address: () => string) {
+export function phoneShareControls(
+  core: Core,
+  service: () => Awaited<ReturnType<typeof startPhoneShare>>,
+) {
   let cardId = WRITTEN_ID;
   return {
     /** Puts up the card to share, alone. */
@@ -57,7 +75,7 @@ export function phoneShareControls(core: Core, address: () => string) {
         (shared) => shared.cardId === cardId,
       );
       if (!link) throw new Error("The phone shared no link of the card");
-      const person = await shareViewer(address(), link.url, VIEWER);
+      const person = await shareViewer(service().address, link.url, VIEWER);
       try {
         await person.vote({ kind: "one", name: "pace", value: "weekly" });
         await person.note(NOTE, "one book at a time");
@@ -84,6 +102,7 @@ export function phoneShareControls(core: Core, address: () => string) {
     /**
      * The card's links that are still open, which End link on the phone leaves empty, with the version each holds, which
      * Update link on the phone raises by one, and the title each was shared with, which leaves out the words hidden.
+     * `posts` is the title each link's own preview holds at the share service, read with the code in its address.
      */
     async links() {
       const links = (await core.dispatch("inf:card-links:get", [])).links.filter(
@@ -94,6 +113,10 @@ export function phoneShareControls(core: Core, address: () => string) {
         urls: links.map((shared) => shared.url),
         versions: links.map((shared) => shared.version),
         titles: links.map((shared) => shared.title),
+        posts: links.flatMap((shared) => {
+          const held = service().standIn.previewOf(shared.id);
+          return held ? [openedPreview(held, shared.url).said.title] : [];
+        }),
       };
     },
     /** The test home's request for each step; another request answers nothing. */

@@ -628,6 +628,8 @@ describe("ipc contract", () => {
       "inf:card-links:create",
       "inf:card-links:end",
       "inf:card-links:get",
+      "inf:card-links:post",
+      "inf:card-links:post-switch",
       "inf:card-links:preview",
       "inf:card-links:show-decision",
       "inf:card-links:update",

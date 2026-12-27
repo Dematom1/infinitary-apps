@@ -1312,6 +1312,7 @@ async function buildServices(
     ],
     version: host.app.version,
     created: () => sharing.record({ name: "card_link_created", data: {} }),
+    ...(host.linkPreview ? { drawer: host.linkPreview } : {}),
     ...(standIns.shareServiceUrl ? { serviceAddress: standIns.shareServiceUrl } : {}),
   });
   supervisor.cards.setAnsweredListener((card, said) => void cardLinks.answered(card.id, said));

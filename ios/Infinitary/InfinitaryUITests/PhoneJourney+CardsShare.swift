@@ -9,6 +9,8 @@ extension PhoneJourney {
     /// viewer, Ana, votes Every week and leaves a note through the link page's own protocol.
     /// INF-15953, the captain's answer that a sharer's first week keeps 7 days and lists 14 and 30 days unavailable with
     /// when they open: the test home has made no link yet, so its week has not started.
+    /// INF-19366, the captain's ask for a preview where the link is posted: the sheet shows its picture and title, Create
+    /// link leaves that title at the share service, and the switch turned off takes it away at Update link.
     /// Completion: the card's menu opens Share, whose sheet shows the finished page and the path among the private
     /// details, and the password by the name before it, with its words and a switch to show them;
     /// a word typed in Hide words is listed as hidden; Link lasts lists 14 and 30 days, held off, as opening after the
@@ -50,6 +52,14 @@ extension PhoneJourney {
         // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
         showLaterDays()
 
+        // Preview in posts and chats shows the picture and the title a post would show for the link.
+        let posted = app.staticTexts["share-posts-title"]
+        XCTAssertTrue(posted.waitForPresence(timeout: 20), "The Share sheet shows no preview for posts\n\(app.debugDescription)")
+        XCTAssertTrue(app.images["share-posts-picture"].exists, app.debugDescription)
+        let postTitle = posted.label
+        XCTAssertTrue(postTitle.hasSuffix("wants your input"), "The preview's title is \(postTitle)")
+        try await appearances("share-posts", showing: posted)
+
         // Create link hands the link to the system's share sheet, a popover from the button on the iPad.
         let create = app.buttons["share-create"]
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: create, timeout: 20), .completed,
@@ -71,6 +81,7 @@ extension PhoneJourney {
         let opened = try await home("share-card-links", method: "GET")
         XCTAssertEqual(opened["open"] as? Int, 1, "The computer holds no open link after Create link")
         XCTAssertEqual(opened["versions"] as? [Int], [1])
+        XCTAssertEqual(opened["posts"] as? [String], [postTitle], "The share service holds another preview than the sheet showed")
         // The title as shared holds the hidden word's place, so a Create link that dropped Hide words fails here.
         let titles = opened["titles"] as? [String] ?? []
         XCTAssertEqual(titles.count, 1, "The computer's link has no title: \(opened)")
@@ -128,10 +139,13 @@ extension PhoneJourney {
         XCTAssertTrue(end.waitForPresence(timeout: 30), app.debugDescription)
         let update = app.buttons["share-update"]
         hideWord("reads")
+        turnPostsOff()
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: update, timeout: 20), .completed,
                        "Update link stayed off after a word was hidden\n\(app.debugDescription)")
         tapOnPhone(update)
         try await waitForVersions([2], "Update link")
+        let updated = try await home("share-card-links", method: "GET")
+        XCTAssertEqual(updated["posts"] as? [String], [], "Update link with the switch off left a readable preview")
 
         // End link leaves no link open. The sheet holds End link off while Update link's answer is on its way.
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: end, timeout: 30), .completed,
@@ -163,6 +177,19 @@ extension PhoneJourney {
         field.typeText("\(word)\n")
         let hidden = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label == %@", "share-hidden-word", word)).firstMatch
         XCTAssertTrue(hidden.waitForPresence(timeout: 20), "Hide words did not list \(word)\n\(app.debugDescription)")
+    }
+
+    /// Turns Preview in posts and chats off and waits for the line saying Update link takes the link's preview away.
+    private func turnPostsOff() {
+        let toggle = app.switches["share-posts-switch"]
+        XCTAssertTrue(toggle.waitForPresence(timeout: 20), "The Share sheet has no preview switch\n\(app.debugDescription)")
+        let scroll = app.scrollViews.containing(.any, identifier: "share-sheet").firstMatch
+        for _ in 0..<6 where !toggle.isHittable { scroll.swipeUp(velocity: .slow) }
+        // The row's words take no touch; the switch itself sits at its trailing end.
+        let knob = toggle.switches.firstMatch
+        tapOnPhone(knob.exists ? knob : toggle)
+        XCTAssertTrue(app.staticTexts["share-posts-owed"].waitForPresence(timeout: 20),
+                      "The sheet does not say Update link takes the preview away\n\(app.debugDescription)")
     }
 
     /// Opens Link lasts, finds 14 and 30 days held off as opening after the first week, photographs the menu and closes it

@@ -26,6 +26,8 @@ import java.util.regex.Pattern
  * Every week and leaves a note (`share-card-vote`). INF-15953, the captain's answer that a sharer's first week
  * keeps 7 days and lists 14 and 30 days unavailable with when they open: the test home has made no link yet, so its
  * week has not started.
+ * INF-19366, the captain's ask for a preview where the link is posted: the sheet shows its picture and title, Create link
+ * leaves that title at the share service, and the switch turned off takes it away at Update link.
  * Completion: the card menu offers Share; the sheet finds the path among the private details, and the password by the
  * name before it, with its words and a switch to show them; a word typed in Hide words is listed as hidden; Link lasts
  * lists 14 and 30 days, held off, as opening after the first week; Create link opens Android's own share sheet
@@ -63,6 +65,12 @@ class CardsShareJourney : CardBodyJourney() {
         appearances("share-sheet", By.res("share-sheet"), "the Share sheet")
         hideWord("group")
 
+        // Preview in posts and chats shows the picture and the title a post would show for the link.
+        inSheet("share-sheet", By.res("share-posts-picture"), "the preview's picture")
+        val postTitle = inSheet("share-sheet", By.res("share-posts-title"), "the preview's title").text
+        assertTrue("The preview's title is $postTitle", postTitle.endsWith("wants your input"))
+        appearances("share-posts", By.res("share-posts-title"), "the preview for posts")
+
         // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
         for (days in listOf(14, 30)) {
             // A row cut by the sheet's foot can show without its words, so the sheet scrolls until the words show.
@@ -82,6 +90,7 @@ class CardsShareJourney : CardBodyJourney() {
         requireLinks(1, "Create link")
         val created = links()
         assertEquals("the link's version after Create link", 1, created.getJSONArray("versions").getInt(0))
+        assertEquals("the preview the share service holds after Create link", listOf(postTitle), posts())
         // The title as shared holds the hidden word's place, so a Create link that dropped Hide words fails here.
         val shared = created.getJSONArray("titles").getString(0)
         assertFalse("Create link shared the hidden word: $shared", shared.contains("group"))
@@ -120,12 +129,15 @@ class CardsShareJourney : CardBodyJourney() {
 
         openShare()
         hideWord("reads")
+        inSheet("share-sheet", By.res("share-posts-switch"), "the preview's switch").tapWhenStill()
+        inSheet("share-sheet", By.res("share-posts-owed"), "the line saying Update link takes the preview away")
         val update = inSheet("share-sheet", By.res("share-update").enabled(true), "Update link once a word was hidden")
         update.tapWhenStill()
         if (!CardNodes.waitUntil(WAIT_MS) { links().getJSONArray("versions").let { it.length() == 1 && it.getInt(0) == 2 } }) {
             fail("Update link sent no second version: ${links()}\n${dump()}")
         }
         requireLinks(1, "Update link")
+        assertEquals("the preview the share service holds once the switch was off", emptyList<String>(), posts())
         // The sheet holds End link off while Update link's answer is on its way.
         inSheet("share-sheet", By.res("share-end").enabled(true), "End link once Update link was answered").tapWhenStill()
         requireVisible(By.res("share-create"), "Create link once the link ended")
@@ -148,6 +160,9 @@ class CardsShareJourney : CardBodyJourney() {
 
     /** The card's open links as the test home reads them from the computer: their count, addresses and versions. */
     private fun links() = home("share-card-links", method = "GET")
+
+    /** The titles of the previews the share service holds for the card's open links. */
+    private fun posts(): List<String> = links().getJSONArray("posts").let { held -> List(held.length()) { held.getString(it) } }
 
     /**
      * Types `word` into the Share sheet's Hide words and sends it with Enter, then waits for it among the hidden words and

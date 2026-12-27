@@ -30,6 +30,7 @@ import type {
   CardLinkResult,
   CardLinksView,
   CardShareState,
+  LinkPost,
   ShareChoices,
   ShareLook,
   SharePreviewResult,
@@ -1315,6 +1316,10 @@ export type FirstmateApi = SignInsApi & {
       choices: ShareChoices | null,
       look: ShareLook,
     ) => Promise<SharePreviewResult>;
+    /** The picture and title the card's link would show in posts and chats, drawn on the first mate's computer. */
+    post: (cardId: string, choices: ShareChoices, look: ShareLook) => Promise<LinkPost>;
+    /** Keeps the switch's state for the next link. */
+    postSwitch: (on: boolean) => Promise<{ ok: true }>;
     create: (cardId: string, choices: ShareChoices, look: ShareLook) => Promise<CardLinkResult>;
     update: (linkId: string, choices: ShareChoices, look: ShareLook) => Promise<CardLinkResult>;
     end: (linkId: string) => Promise<CardLinkEndResult>;

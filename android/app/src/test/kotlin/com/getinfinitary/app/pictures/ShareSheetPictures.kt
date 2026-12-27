@@ -15,12 +15,15 @@ import com.getinfinitary.app.LocalPalette
 import com.getinfinitary.app.PhoneFonts
 import com.getinfinitary.app.PhoneLook
 import com.getinfinitary.app.PhoneTheme
+import com.getinfinitary.app.PostSection
 import com.getinfinitary.app.ShareDays
 import com.getinfinitary.app.ShareSheetActions
 import com.getinfinitary.app.ShareSheetBody
 import com.getinfinitary.app.ShareSheetState
 import com.getinfinitary.kit.PhoneCardLinks
 import kotlinx.serialization.json.JsonObject
+import java.io.File
+import java.util.Base64
 
 /** The card the phone test home's `share-card` puts up, as the computer's Share preview finds it. */
 private const val TITLE = "How often the reading group meets"
@@ -40,7 +43,7 @@ private val PREVIEW = PhoneCardLinks.Preview(
 )
 
 private val NO_ACTIONS = ShareSheetActions(
-    change = {}, name = {}, nameDone = {}, hideSelection = {}, showDecision = {}, create = {}, update = {}, end = {}, copy = {}, close = {},
+    change = {}, name = {}, nameDone = {}, hideSelection = {}, showDecision = {}, switchPosts = {}, create = {}, update = {}, end = {}, copy = {}, close = {},
 )
 
 /**
@@ -76,6 +79,19 @@ fun ShareDaysPicture() = PhoneLook {
         ShareDays(PhoneCardLinks.Allowance(0, 3, 7, null), days = 7) {}
         ShareDays(PhoneCardLinks.Allowance(1, 3, 7, WEEK_ENDS), days = 7) {}
         ShareDays(PhoneCardLinks.Allowance(1, 10, 30, null), days = 30) {}
+    }
+}
+
+private val POST = PhoneCardLinks.Post(
+    on = true, sealed = null, id = "post-1", title = "Sam wants your input", description = "Open the card to answer",
+    picture = Base64.getEncoder().encodeToString(File("../../tests/fixtures/pictures/link-preview.jpg").readBytes()),
+)
+
+/** Preview in posts and chats on a link made before previews: the switch, the picture and title, who sees them, and what Update link adds. */
+@Composable
+fun SharePostsPicture() = PhoneLook {
+    Column(Modifier.fillMaxSize().background(LocalPalette.current.panel).padding(PhoneTheme.space4)) {
+        PostSection(POST, on = true, owed = PhoneCardLinks.PostOwed.Add) {}
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -57,12 +61,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneContract
-import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneJson
+import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.util.Base64
 
 /** How the Share sheet stands: the finished page and the choices it was built with, the card's link and the last refusal. */
 internal data class ShareSheetState(
@@ -76,7 +82,12 @@ internal data class ShareSheetState(
     val dirty: Boolean = false,
     /** The computer's live allowance, which follows every create and end; the preview's copy is as it was when built. */
     val allowance: PhoneCardLinks.Allowance? = null,
-)
+    /** What a post or chat would show for the link; null while no preview is offered. */
+    val post: PhoneCardLinks.Post? = null,
+    val postOn: Boolean = true,
+) {
+    val owed: PhoneCardLinks.PostOwed? get() = link?.let { PhoneCardLinks.postOwed(post, postOn, it) }
+}
 
 /** What the Share sheet's controls do; every choice but the name builds the page again at once. */
 internal class ShareSheetActions(
@@ -85,6 +96,7 @@ internal class ShareSheetActions(
     val nameDone: () -> Unit,
     val hideSelection: () -> Unit,
     val showDecision: (Boolean) -> Unit,
+    val switchPosts: (Boolean) -> Unit,
     val create: () -> Unit,
     val update: () -> Unit,
     val end: () -> Unit,
@@ -113,6 +125,9 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     var busy by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     var dirty by remember { mutableStateOf(false) }
+    var post by remember { mutableStateOf<PhoneCardLinks.Post?>(null) }
+    var postOn by remember { mutableStateOf(true) }
+    var postSwitches by remember { mutableIntStateOf(0) }
     var word by remember { mutableStateOf("") }
     var style by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf("") }
@@ -121,11 +136,31 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     val view = remember(WebRenderer.generation) { SharePreview(context, CardBody.assets(context, session)) }
     DisposableEffect(view) { onDispose { view.close() } }
 
-    fun look(seen: String? = null): JsonObject = PhoneJson.obj(
+    fun look(seen: String? = null, shown: String? = null): JsonObject = PhoneJson.obj(
         "style" to JsonPrimitive(style.orEmpty()),
         "language" to JsonPrimitive(language),
         "seen" to seen?.let(::JsonPrimitive),
+        "post" to shown?.let(::JsonPrimitive),
     )
+
+    // Asked again as the page, a choice, the name, the link or the switch changes; a newer ask cancels this one.
+    LaunchedEffect(preview?.digest, choices, link?.id, postSwitches) {
+        val now = choices ?: return@LaunchedEffect
+        if (preview == null) return@LaunchedEffect
+        // Typing rests before the picture is drawn again.
+        if (post != null) delay(250)
+        val answer = session.linkPost(cardId, now, look())
+        post = answer
+        if (answer != null) postOn = answer.on
+    }
+
+    /** The preview a press sends: the one now shown, while the switch is on. */
+    fun postShown(): String? = post?.id?.takeIf { postOn }
+
+    fun switchPosts(on: Boolean) {
+        postOn = on
+        scope.launch { if (session.switchLinkPosts(on)) postSwitches += 1 else postOn = !on }
+    }
 
     fun build(next: PhoneCardLinks.Choices?) {
         scope.launch {
@@ -193,7 +228,7 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
         refusal = null
         scope.launch {
             try {
-                when (val made = session.createLink(cardId, now, look(preview?.digest))) {
+                when (val made = session.createLink(cardId, now, look(preview?.digest, postShown()))) {
                     is PhoneCardLinks.Answer.Done -> {
                         link = made.value
                         dirty = false
@@ -212,7 +247,7 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
         refusal = null
         scope.launch {
             try {
-                when (val sent = session.updateLink(shared.id, now, look(preview?.digest))) {
+                when (val sent = session.updateLink(shared.id, now, look(preview?.digest, postShown()))) {
                     is PhoneCardLinks.Answer.Done -> { link = sent.value; dirty = false }
                     is PhoneCardLinks.Answer.Refused -> {
                         refused(sent.refusal)
@@ -261,18 +296,21 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
             else { hideNext = true; view.evaluateJavascript("window.phoneCard?.annotateSelection()", null) }
         },
         showDecision = ::showDecision,
+        switchPosts = ::switchPosts,
         create = ::create,
         update = ::update,
         end = ::end,
         copy = { link?.let { copyLink(context, it.url); copied = true } },
         close = onClose,
     )
+    // A preview still on its way when Create link answered is heard of from the live view once it lands.
+    val linkNow = link?.let { made -> if (made.preview == "unsure") live?.links?.firstOrNull { it.id == made.id } ?: made else made }
     val most = (LocalConfiguration.current.screenHeightDp / 2).dp
     PhoneSheet(frosted = false, onClose = onClose, tall = true) {
         // Hide words can stay in view after the preview scrolls away, so publish on the whole sheet.
         Box(Modifier.cardDrawn(ready)) {
             ShareSheetBody(
-                ShareSheetState(preview, choices, link, refusal, busy, copied, dirty, live?.allowance),
+                ShareSheetState(preview, choices, linkNow, refusal, busy, copied, dirty, live?.allowance, post, postOn),
                 word = word, onWord = { word = it.take(PhoneContract.shareHiddenWord) }, actions = actions,
             ) {
                 // A page made again after its renderer went is a new view, which the old view's place cannot hold.
@@ -369,6 +407,7 @@ internal fun ShareSheetBody(
                     modifier = Modifier.onFocusChanged { if (focused && !it.isFocused) actions.nameDone(); focused = it.isFocused },
                 )
             }
+            state.post?.let { PostSection(it, state.postOn, state.owed, actions.switchPosts) }
             Section("share-stays", PhoneMessages.`cardShareStaysHeading`(), PhoneMessages.`cardShareStays`()) {
                 if (preview.files.isNotEmpty()) Quiet(PhoneMessages.`cardShareStaysFiles`(`names` = preview.files.joinToString(", ")))
                 if (preview.recordings) Quiet(PhoneMessages.`cardShareStaysRecordings`())
@@ -394,7 +433,7 @@ internal fun ShareSheetBody(
             if (link != null) {
                 PhoneButton(PhoneMessages.`cardShareEnd`(), danger = true, tag = "share-end", enabled = !state.busy, onClick = actions.end)
                 PhoneButton(PhoneMessages.`cardShareUpdate`(), tag = "share-update",
-                    enabled = !state.busy && preview != null && (link.changed || state.dirty), onClick = actions.update)
+                    enabled = !state.busy && preview != null && (link.changed || state.dirty || state.owed != null), onClick = actions.update)
                 PhoneButton(if (state.copied) PhoneMessages.`cardShareCopied`() else PhoneMessages.`cardShareCopyLink`(), primary = true, tag = "share-copy", onClick = actions.copy)
             } else {
                 PhoneButton(PhoneMessages.`cardShareCreate`(), primary = true, tag = "share-create",
@@ -411,6 +450,35 @@ private fun Section(tag: String, title: String, lead: String, content: @Composab
         Text(title, style = PhoneFonts.headline, color = palette.text, modifier = Modifier.semantics { heading() })
         Text(lead, style = PhoneFonts.subheadline, color = palette.secondary)
         content()
+    }
+}
+
+/**
+ * Preview in posts and chats (docs/card-links.md): the switch, the exact picture and title, who sees them, and what
+ * Update link would change on a card already shared.
+ */
+@Composable
+internal fun PostSection(post: PhoneCardLinks.Post, on: Boolean, owed: PhoneCardLinks.PostOwed?, onSwitch: (Boolean) -> Unit) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(PhoneTheme.controlRadius)
+    val picture = remember(post.picture) { runCatching { smallPicture(Base64.getDecoder().decode(post.picture), 630) }.getOrNull() }
+    Column(Modifier.fillMaxWidth().testTag("share-posts"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+        SwitchRow(PhoneMessages.`cardSharePosts`(), PhoneMessages.`cardSharePosts`(), on, tag = "share-posts-switch", onChange = onSwitch)
+        Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, palette.line, shape).background(palette.background)) {
+            if (picture != null) Image(
+                picture, contentDescription = PhoneMessages.`cardSharePostsPicture`(`title` = post.title), contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1200f / 630f).testTag("share-posts-picture"),
+            )
+            Column(Modifier.padding(PhoneTheme.space3), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(post.title, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.testTag("share-posts-title"))
+                Quiet(post.description)
+            }
+        }
+        Text(PhoneCardLinks.postWords(post, on), style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("share-posts-says"))
+        if (owed != null) Text(
+            if (owed == PhoneCardLinks.PostOwed.Add) PhoneMessages.`cardSharePostsAdd`() else PhoneMessages.`cardSharePostsRemove`(),
+            style = PhoneFonts.subheadline, color = palette.text, modifier = Modifier.testTag("share-posts-owed"),
+        )
     }
 }
 

@@ -6,7 +6,7 @@ import InfinitaryKit
 /// The Share sheet (docs/card-links.md, "Sharing from the app"), as the Mac's SharePanel.tsx: the finished page, the
 /// words to hide, the private details found, pictures left out, the name people see, what stays on the computer and
 /// how long the link lasts. Nothing leaves until Create link, or Update link on a card already shared; every other
-/// control only asks the computer for the preview again. The computer builds, seals and sends; the phone only names
+/// control only asks the computer for the page and the preview for posts and chats again. The computer builds, seals and sends; the phone only names
 /// the card and the choices.
 struct PhoneShareSheet: View {
     let session: ReadOnlySession
@@ -26,6 +26,11 @@ struct PhoneShareSheet: View {
     @State private var dirty = false
     @State private var word = ""
     @State private var name = ""
+    /// What a post or chat would show for the link, and its switch; nil while no preview is offered.
+    @State private var post: PhoneLinkPost?
+    @State private var postOn = true
+    /// Counts the switch's changes, so the picture is asked for again after each.
+    @State private var postSwitches = 0
     @State private var createFrame: CGRect = .zero
     @FocusState private var nameFocused: Bool
 
@@ -65,6 +70,7 @@ struct PhoneShareSheet: View {
         // The preview is refused only for a card that offers no Share; a closed share service answers only a press, so
         // the sheet reads the card's state as it opens and says so at once, as the touch menu's closed row does.
         .task { if case .closed = PhoneCardShareMenu(await session.cardShareState(opening.cardID)) { refusal = .closed } }
+        .task(id: PostAsk(digest: preview?.digest, choices: typedChoices(), link: link?.id, switches: postSwitches)) { await askPost() }
         .onChange(of: preview) { _, _ in draw() }
         .onChange(of: scheme) { _, _ in draw() }
         .onChange(of: nameFocused) { _, focused in if !focused { nameEnded() } }
@@ -159,6 +165,7 @@ struct PhoneShareSheet: View {
                 .onSubmit { nameFocused = false }
                 .accessibilityLabel(PhoneMessages.cardShareName()).accessibilityIdentifier("share-name")
         }
+        if let post { postSection(post) }
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             PhoneSectionLabel(PhoneMessages.cardShareStaysHeading())
             PhoneNoteLine(PhoneMessages.cardShareStays())
@@ -169,6 +176,47 @@ struct PhoneShareSheet: View {
         if link == nil { lengthMenu(choices, allowance: session.cardLinks?.allowance ?? preview.allowance) }
         PhoneNoteLine(PhoneCardLinks.allowanceWords(session.cardLinks?.allowance ?? preview.allowance))
             .accessibilityIdentifier("share-allowance")
+    }
+
+    /// Preview in posts and chats (docs/card-links.md): the exact picture and title, the switch, who sees them, and what
+    /// Update link would change on a card already shared.
+    private func postSection(_ post: PhoneLinkPost) -> some View {
+        VStack(alignment: .leading, spacing: PhoneTheme.space2) {
+            Toggle(PhoneMessages.cardSharePosts(), isOn: Binding(get: { postOn }, set: { on in switchPosts(on) }))
+                .font(PhoneFont.headline).accessibilityIdentifier("share-posts-switch")
+            VStack(alignment: .leading, spacing: 0) {
+                if let picture = post.picture.flatMap({ Data(base64Encoded: $0) }).flatMap(UIImage.init(data:)) {
+                    Image(uiImage: picture).resizable().aspectRatio(1200 / 630, contentMode: .fit)
+                        .accessibilityLabel(PhoneMessages.cardSharePostsPicture(title: post.title ?? ""))
+                        .accessibilityIdentifier("share-posts-picture")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(post.title ?? "").font(PhoneFont.callout).foregroundStyle(PhoneTheme.text)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("share-posts-title")
+                    PhoneNoteLine(post.description ?? "")
+                }
+                .padding(PhoneTheme.space3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous).strokeBorder(PhoneTheme.line) }
+            PhoneNoteLine(PhoneCardLinks.postWords(post, on: postOn)).accessibilityIdentifier("share-posts-says")
+            if let owed {
+                PhoneNoteLine(owed == .add ? PhoneMessages.cardSharePostsAdd() : PhoneMessages.cardSharePostsRemove(), color: PhoneTheme.text)
+                    .accessibilityIdentifier("share-posts-owed")
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("share-posts")
+    }
+
+    /// The link as it stands: a preview still on its way when Create link answered is heard of from the live view.
+    private var linkNow: PhoneCardLink? {
+        guard let link, link.preview == "unsure" else { return link }
+        return session.cardLinks?.links.first { $0.id == link.id } ?? link
+    }
+
+    private var owed: PhonePostOwed? {
+        linkNow.flatMap { PhoneCardLinks.postOwed(post, on: postOn, link: $0) }
     }
 
     /// Link lasts: the lengths open now as an inline picker inside a menu, then the longer ones as buttons held off, since
@@ -213,7 +261,7 @@ struct PhoneShareSheet: View {
                 Button(PhoneMessages.cardShareEnd()) { end(link) }.buttonStyle(PhoneChoiceStyle(.danger))
                     .disabled(busy).accessibilityIdentifier("share-end")
                 Button(PhoneMessages.cardShareUpdate()) { update(link) }.buttonStyle(PhoneChoiceStyle(.secondary))
-                    .disabled(busy || preview == nil || !(link.changed || dirty)).accessibilityIdentifier("share-update")
+                    .disabled(busy || preview == nil || !(link.changed || dirty || owed != nil)).accessibilityIdentifier("share-update")
                 Button(copied ? PhoneMessages.cardShareCopied() : PhoneMessages.cardShareCopyLink()) {
                     UIPasteboard.general.string = link.url
                     copied = true
@@ -228,10 +276,33 @@ struct PhoneShareSheet: View {
         }
     }
 
-    private func look(seen: String? = nil) -> [String: Any] {
+    private func look(seen: String? = nil, post: String? = nil) -> [String: Any] {
         var fields: [String: Any] = ["style": host.style ?? "", "language": PhoneWords.language]
         if let seen { fields["seen"] = seen }
+        if let post { fields["post"] = post }
         return fields
+    }
+
+    /// The preview a press sends: the one now shown, while the switch is on.
+    private var postShown: String? { postOn ? post?.id : nil }
+
+    /// Asked again as the page, the typed name, the link or the switch changes; a newer ask cancels this one.
+    private func askPost() async {
+        guard preview != nil, let choices = typedChoices() else { return }
+        // Typing rests before the picture is drawn again.
+        if post != nil { try? await Task.sleep(for: .milliseconds(250)) }
+        guard !Task.isCancelled else { return }
+        let answer = await session.linkPost(opening.cardID, choices: choices, look: look())
+        guard !Task.isCancelled else { return }
+        post = answer
+        if let on = answer?.on { postOn = on }
+    }
+
+    private func switchPosts(_ on: Bool) {
+        postOn = on
+        Task {
+            if await session.switchLinkPosts(on) { postSwitches += 1 } else { postOn = !on }
+        }
     }
 
     private func build(_ next: PhoneShareChoices?) async {
@@ -286,7 +357,7 @@ struct PhoneShareSheet: View {
         busy = true; refusal = nil
         let from = createFrame
         Task {
-            switch await session.createCardLink(opening.cardID, choices: choices, look: look(seen: preview?.digest)) {
+            switch await session.createCardLink(opening.cardID, choices: choices, look: look(seen: preview?.digest, post: postShown)) {
             case .made(let made):
                 link = made; dirty = false
                 PhoneShareActivity.share(made.url, from: from)
@@ -301,7 +372,7 @@ struct PhoneShareSheet: View {
         self.choices = choices
         busy = true; refusal = nil
         Task {
-            switch await session.updateCardLink(current.id, choices: choices, look: look(seen: preview?.digest)) {
+            switch await session.updateCardLink(current.id, choices: choices, look: look(seen: preview?.digest, post: postShown)) {
             case .made(let made): link = made; dirty = false
             case .refused(let why):
                 refused(why)
@@ -339,6 +410,14 @@ struct PhoneShareSheet: View {
         host.draw(preview, theme: scheme == .dark ? "dark" : "light", colorTheme: colorTheme,
                   textScale: PhoneTextSize.scale(for: typeSize))
     }
+}
+
+/// What the preview for posts and chats is drawn from: a change to any part asks for it again.
+private struct PostAsk: Equatable {
+    let digest: String?
+    let choices: PhoneShareChoices?
+    let link: String?
+    let switches: Int
 }
 
 /// The phone's own share sheet with the new link, as a popover from Create link on an iPad.

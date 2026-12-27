@@ -325,6 +325,8 @@ import Observation
     public private(set) var homeSharesCards = false
     /// The computer counts what came in from a card's links (`card-link-input`).
     public private(set) var homeCountsLinkInput = false
+    /// The computer draws what posts and chats show for a link (`card-link-previews`).
+    public private(set) var homePreviewsLinks = false
     /// Every open link and the allowance, as the computer last said; nil until it answers.
     public internal(set) var cardLinks: PhoneCardLinksView?
     /// Each shared card's votes and notes by card id.
@@ -1261,6 +1263,7 @@ import Observation
             homeTakesReports = homeChanges.contains(PhoneContract.outputReport)
             homeSharesCards = homeChanges.contains(PhoneContract.cardLinks)
             homeCountsLinkInput = homeChanges.contains(PhoneContract.cardLinkInput)
+            homePreviewsLinks = homeChanges.contains(PhoneContract.cardLinkPreviews)
             if !homeSharesCards { cardLinks = nil }
             if !homeCountsLinkInput { cardLinkCounts = [:] }
             homeTakesWithdrawals = homeChanges.contains(PhoneContract.phonePushWithdraw)
