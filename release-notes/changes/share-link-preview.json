@@ -13,6 +13,15 @@
       },
       "docsSite": ["share-a-card", "what-leaves-your-computer"],
       "provenance": { "origin": "change" }
+    },
+    {
+      "id": "share-link-rename",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Change the name on a card you already shared",
+      "body": "Typing another name in the Share panel, or in the Share sheet on iPhone, iPad and Android, now turns on Update link, so the link can take the new name. Before, Update link stayed off until you changed something else.",
+      "noPicture": "No view changes: a button that stayed off after a new name is typed now turns on.",
+      "provenance": { "origin": "change" }
     }
   ],
   "exclusions": []
