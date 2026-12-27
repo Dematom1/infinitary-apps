@@ -212,8 +212,8 @@ export type CardLinkResult = z.infer<typeof cardLinkResultSchema>;
 export const LINK_PICTURE = { width: 1200, height: 630, maxBytes: 307_200 } as const;
 
 /**
- * How long a link waits for its preview: a press of Create link or Update link for the picture of the choices it was
- * pressed with, and Create link again for the service to take that picture, before the link goes on without it.
+ * How long a link waits for its preview: a press of Create link or Update link for the picture to catch up with the
+ * choices shown, and Create link again for the service to take that picture, before the link goes on without it.
  */
 export const LINK_PREVIEW_WAIT_MS = 3_000;
 

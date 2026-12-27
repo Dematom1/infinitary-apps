@@ -140,7 +140,7 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     var postOn by remember { mutableStateOf(true) }
     var postSwitches by remember { mutableIntStateOf(0) }
     var switching by remember { mutableStateOf(false) }
-    // What the picture shown was asked for, and none while a newer ask is on its way.
+    // The ask the picture shown answers; it differs from the present ask while the picture is behind the choices.
     var postFor by remember { mutableStateOf<PostAsk?>(null) }
     var word by remember { mutableStateOf("") }
     var style by remember { mutableStateOf<String?>(null) }

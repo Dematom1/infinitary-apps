@@ -32,7 +32,7 @@ struct PhoneShareSheet: View {
     /// Counts the switch's changes, so the picture is asked for again after each.
     @State private var postSwitches = 0
     @State private var switching = false
-    /// What the picture shown was asked for, and none while a newer ask is on its way.
+    /// The ask the picture shown answers; it differs from the present ask while the picture is behind the choices.
     @State private var postFor: PostAsk?
     @State private var createFrame: CGRect = .zero
     @FocusState private var nameFocused: Bool

@@ -72,8 +72,12 @@ extension PhoneJourney {
         focusForPhoneTyping(nameField, in: app)
         _ = try await home("share-previews-hold")
         nameField.typeText("Sam\n")
-        tapOnPhone(create)
-        _ = try await home("share-previews-draw")
+        // The app gives the picture three seconds from the press, less than the tap's outcome can take to arrive.
+        var drawn: Result<PhoneHomeReply, Error>?
+        tapOnPhone(create) { drawn = Result { try askPhoneHome("share-previews-draw", since: 0) } }
+        let drawing = try XCTUnwrap(drawn).get()
+        _ = waitForPhonePredicate(NSPredicate { _, _ in drawing.value != nil }, object: nil, timeout: 40)
+        _ = try drawing.answer()
         let activity = app.otherElements["ActivityListView"]
         XCTAssertTrue(activity.waitForPresence(timeout: 30), "Create link brought up no share sheet\n\(app.debugDescription)")
         // The share sheet has no close of its own and goes at a touch outside it (phoneShareDismissPoint): a drag across
