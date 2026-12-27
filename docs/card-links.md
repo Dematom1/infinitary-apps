@@ -273,10 +273,13 @@ and that our server can read them.
 The switch starts on and keeps the person's last choice for every next link (`CardLinkStore.previewsOn`).
 Turned off, for a card that runs scripts, or when the picture could not be drawn, the section shows Sealed, the picture and words the service shows for every link without a preview, and says why.
 
-On a shared card whose link still holds a preview the switch, the card or a failed drawing would now take away, the section says only that, since the other sentences become true at Update link (`postsOwed`).
+A shared card's link can still hold a preview that the switch, the card or a failed drawing would now take away.
+The section then says only that, since the other sentences become true at Update link (`postsOwed`).
 
 A press names the preview its panel showed (`ShareLook.post`).
-Pressed before the picture has caught up with the choices, such as right after a name is typed, it waits for that picture, three seconds at most, and sends the choices the panel then shows (`useSharePosts`, `settled`; `settledPost` in each phone's Share sheet).
+A press can come before the picture has caught up with the choices, such as right after a name is typed.
+It then waits for that picture, three seconds at most, and sends the choices the panel then shows.
+`settled` in `useSharePosts` holds that wait, and `settledPost` does in each phone's Share sheet.
 `CardLinks.postToSend` sends that one only while the switch is on and the copy being sent still gives the very words it was drawn from; anything else sends none.
 So with the switch off nothing the service can read leaves, whatever the order of presses (`linkPreview.sends.bounded.test.ts`).
 The preview is sealed under the code in the link's address, which the service does not keep: it can open the preview only while it answers a request for that address.
