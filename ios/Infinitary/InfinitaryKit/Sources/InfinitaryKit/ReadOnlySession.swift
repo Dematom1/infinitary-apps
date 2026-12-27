@@ -322,11 +322,11 @@ import Observation
     /// The computer takes a report of a model's words (`output-report`; docs/sharing.md, "A report of a model's words").
     public private(set) var homeTakesReports = false
     /// The computer shares cards as links (`card-links`; docs/card-links.md, "Sharing from the app").
-    public private(set) var homeSharesCards = false
+    public internal(set) var homeSharesCards = false
     /// The computer counts what came in from a card's links (`card-link-input`).
-    public private(set) var homeCountsLinkInput = false
+    public internal(set) var homeCountsLinkInput = false
     /// The computer draws what posts and chats show for a link (`card-link-previews`).
-    public private(set) var homePreviewsLinks = false
+    public internal(set) var homePreviewsLinks = false
     /// Every open link and the allowance, as the computer last said; nil until it answers.
     public internal(set) var cardLinks: PhoneCardLinksView?
     /// Each shared card's votes and notes by card id.
@@ -1261,11 +1261,7 @@ import Observation
             homeWorksOutOwnThemes = homeChanges.contains(PhoneContract.ownThemesWorked)
             homeTakesPushes = homeChanges.contains(PhoneContract.phonePush)
             homeTakesReports = homeChanges.contains(PhoneContract.outputReport)
-            homeSharesCards = homeChanges.contains(PhoneContract.cardLinks)
-            homeCountsLinkInput = homeChanges.contains(PhoneContract.cardLinkInput)
-            homePreviewsLinks = homeChanges.contains(PhoneContract.cardLinkPreviews)
-            if !homeSharesCards { cardLinks = nil }
-            if !homeCountsLinkInput { cardLinkCounts = [:] }
+            learnCardLinkDoors(homeChanges)
             homeTakesWithdrawals = homeChanges.contains(PhoneContract.phonePushWithdraw)
             homeTakesPhoneTailscale = homeChanges.contains(PhoneContract.phoneTailscale)
             homeKeepsGivenAddresses = homeChanges.contains(PhoneContract.homeAddedAddresses)

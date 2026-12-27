@@ -32,7 +32,15 @@ export async function startPhoneShare() {
   const service = await shareService();
   service.standIn.previews = true;
   process.env.INFINITARY_SHARE_SERVICE_URL = service.address;
-  return service;
+  let controls: ReturnType<typeof phoneShareControls> | undefined;
+  return {
+    close: service.close,
+    /** The test home's request for each step; the shared card's id is kept from one step to the next. */
+    command(core: Core, request: string): Promise<unknown> | undefined {
+      controls ??= phoneShareControls(core, service);
+      return controls.command(request);
+    },
+  };
 }
 
 /**
@@ -42,10 +50,7 @@ export async function startPhoneShare() {
  * service's stand-in takes the copy, and a person on the link's page votes and leaves a note, as the page's own protocol
  * sends them. `service` is the stand-in the test home's computer shares to.
  */
-export function phoneShareControls(
-  core: Core,
-  service: () => Awaited<ReturnType<typeof startPhoneShare>>,
-) {
+function phoneShareControls(core: Core, service: Awaited<ReturnType<typeof shareService>>) {
   let cardId = WRITTEN_ID;
   return {
     /** Puts up the card to share, alone. */
@@ -75,7 +80,7 @@ export function phoneShareControls(
         (shared) => shared.cardId === cardId,
       );
       if (!link) throw new Error("The phone shared no link of the card");
-      const person = await shareViewer(service().address, link.url, VIEWER);
+      const person = await shareViewer(service.address, link.url, VIEWER);
       try {
         await person.vote({ kind: "one", name: "pace", value: "weekly" });
         await person.note(NOTE, "one book at a time");
@@ -114,12 +119,12 @@ export function phoneShareControls(
         versions: links.map((shared) => shared.version),
         titles: links.map((shared) => shared.title),
         posts: links.flatMap((shared) => {
-          const held = service().standIn.previewOf(shared.id);
+          const held = service.standIn.previewOf(shared.id);
           return held ? [openedPreview(held, shared.url).said.title] : [];
         }),
       };
     },
-    /** The test home's request for each step; another request answers nothing. */
+    /** Another request answers nothing. */
     command(request: string): Promise<unknown> | undefined {
       if (request === "POST share-card") return this.card();
       if (request === "POST share-card-vote") return this.vote();

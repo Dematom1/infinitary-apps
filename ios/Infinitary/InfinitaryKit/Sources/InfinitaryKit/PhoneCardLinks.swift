@@ -450,6 +450,15 @@ public enum PhoneCardLinks {
 }
 
 extension ReadOnlySession {
+    /// What the computer's welcome says it does with card links; what an older one no longer answers is forgotten.
+    func learnCardLinkDoors(_ homeChanges: [String]) {
+        homeSharesCards = homeChanges.contains(PhoneContract.cardLinks)
+        homeCountsLinkInput = homeChanges.contains(PhoneContract.cardLinkInput)
+        homePreviewsLinks = homeChanges.contains(PhoneContract.cardLinkPreviews)
+        if !homeSharesCards { cardLinks = nil }
+        if !homeCountsLinkInput { cardLinkCounts = [:] }
+    }
+
     /// The computer shares cards as links and this phone may draw their menu: not the sample, and not while the
     /// administrator turned sharing off.
     public var offersCardShare: Bool { homeSharesCards && !isSample && cardLinks?.disabled != true }

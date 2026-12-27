@@ -108,7 +108,7 @@ import {
   seedPhoneSettings,
   seedRunningPhoneSettings,
 } from "./phoneSettings";
-import { phonePreviewDrawer, phoneShareControls, startPhoneShare } from "./phoneShareCard";
+import { phonePreviewDrawer, startPhoneShare } from "./phoneShareCard";
 import { phoneSshControls } from "./phoneSsh";
 import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
@@ -236,7 +236,6 @@ export async function startPhoneHome(
   const settingsRules = options.settings ? await seedRunningPhoneSettings(core) : {};
   const panels = phonePanelControls(core, frameLib);
   const launch = phoneLaunchWorld(core, userData, frameLib, () => connection.settled());
-  const sharing = phoneShareControls(core, () => shareStandIn);
   const cardReads = phoneCardReadControls(core, async () => {
     sqlEntry ??= await bundleSqlProcess();
   });
@@ -3071,7 +3070,7 @@ export async function startPhoneHome(
           // INF-5531 piece 2's live card, and INF-14427's card to share, a vote and a note from its link, and its links.
           result ??=
             (await cardReads.command(`${request.method} ${command}`)) ??
-            (await sharing.command(`${request.method} ${command}`));
+            (await shareStandIn.command(core, `${request.method} ${command}`));
           result ??= await runCard.command(`${request.method} ${command}`);
           result ??= await launch.command(`${request.method} ${command}`, () =>
             controlBody(request),
