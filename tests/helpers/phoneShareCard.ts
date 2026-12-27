@@ -19,7 +19,7 @@ const NOTE = "Every week is too much for me";
 
 const PICTURES = join(import.meta.dirname, "..", "..");
 /**
- * This home has no window to draw in, so every link's own picture is one the desktop app's page drew of "Sam wants your input"
+ * This home has no window to draw in, so every link's own picture is one the desktop app's page drew of "Someone wants your input"
  * (tests/fixtures/pictures/link-preview.jpg); tests/e2e/card-share.spec.ts covers the drawing itself.
  */
 export const phonePreviewDrawer: LinkPreviewDrawer = {

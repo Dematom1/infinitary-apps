@@ -83,7 +83,7 @@ fun ShareDaysPicture() = PhoneLook {
 }
 
 private val POST = PhoneCardLinks.Post(
-    on = true, sealed = null, id = "post-1", title = "Sam wants your input", description = "Open the card to answer",
+    on = true, sealed = null, id = "post-1", title = "Someone wants your input", description = "Open the card to answer",
     picture = Base64.getEncoder().encodeToString(File("../../tests/fixtures/pictures/link-preview.jpg").readBytes()),
 )
 
