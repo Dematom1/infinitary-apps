@@ -147,8 +147,10 @@ export const TASK_REFERENCES_TABLE =
 /** What came in from shared cards' links (docs/saved-data-compatibility.md, "Card links"; the newest tables), undone: its three tables, with their indexes. */
 const REVERSE_CARD_LINK_INPUT =
   "DROP TABLE IF EXISTS card_link_notes;\nDROP TABLE IF EXISTS card_link_votes;\nDROP TABLE IF EXISTS card_link_shared;\n";
+/** The switch Preview in posts and chats (docs/saved-data/card-link-preview.md), undone with the newer tables: its one table. */
+const REVERSE_CARD_LINK_PREVIEW = `${REVERSE_CARD_LINK_INPUT}DROP TABLE IF EXISTS card_link_preview_switch;\n`;
 /** Cards shared as links (docs/saved-data-compatibility.md, "Card links"), undone with the newer tables: both tables, with the index. */
-const REVERSE_CARD_LINKS = `${REVERSE_CARD_LINK_INPUT}DROP TABLE IF EXISTS card_link_fingerprint;\nDROP TABLE IF EXISTS card_links;\n`;
+const REVERSE_CARD_LINKS = `${REVERSE_CARD_LINK_PREVIEW}DROP TABLE IF EXISTS card_link_fingerprint;\nDROP TABLE IF EXISTS card_links;\n`;
 /** A finished task's time, kept (docs/saved-data-compatibility.md, "A finished task's time, kept"), undone with the newer tables: its one table, with its index. */
 const REVERSE_TASK_TIME_TOTALS = `${REVERSE_CARD_LINKS}DROP TABLE IF EXISTS task_time_totals;\n`;
 /** Lines carried to a rule's next notes (docs/saved-data-compatibility.md, "Lines carried to a rule's next notes"), undone with the newer table: its one table. */

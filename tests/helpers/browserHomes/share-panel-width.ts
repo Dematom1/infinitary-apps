@@ -1,6 +1,6 @@
 import { CardStore } from "../../../src/core/storage/cardStore";
 import { openDatabase } from "../../../src/core/storage/db";
-import type { ShareChoices, ShareLook } from "../../../src/shared/cardLinks";
+import type { ShareLook } from "../../../src/shared/cardLinks";
 import type { HomeRead } from "../browserFreshHome";
 
 const CARD_ID = "card-share-width";
@@ -11,16 +11,10 @@ const CARD_ID = "card-share-width";
  */
 const SEED_LOOK: ShareLook = { style: "", language: "en" };
 
-const CHOICES: ShareChoices = { show: [], hide: [], leaveOut: [], days: 7 };
-
-/**
- * The card's thread, the Share panel's first preview, built by the core before any choice, and what posts would show,
- * which this home, with no share service to ask, does not offer.
- */
+/** The card's thread, and the Share panel's first preview, built by the core before any choice. */
 export const asked: HomeRead[] = [
   ["inf:cards:thread", [CARD_ID]],
   ["inf:card-links:preview", [CARD_ID, null, SEED_LOOK]],
-  ["inf:card-links:post", [CARD_ID, CHOICES, SEED_LOOK]],
 ];
 
 /**
