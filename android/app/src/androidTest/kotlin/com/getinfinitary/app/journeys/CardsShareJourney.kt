@@ -27,7 +27,8 @@ import java.util.regex.Pattern
  * keeps 7 days and lists 14 and 30 days unavailable with when they open: the test home has made no link yet, so its
  * week has not started.
  * INF-19366, the captain's ask for a preview where the link is posted: the sheet shows its picture and title, Create link
- * leaves that title at the share service, and the switch turned off takes it away at Update link.
+ * pressed before the picture with a typed name is drawn leaves a title with that name at the share service, and the
+ * switch turned off takes it away at Update link.
  * Completion: the card menu offers Share; the sheet finds the path among the private details, and the password by the
  * name before it, with its words and a switch to show them; a word typed in Hide words is listed as hidden; Link lasts
  * lists 14 and 30 days, held off, as opening after the first week; Create link opens Android's own share sheet
@@ -63,13 +64,14 @@ class CardsShareJourney : CardBodyJourney() {
         inSheet("share-sheet", By.textStartsWith("Possible password or key"), "what those words may be")
         inSheet("share-sheet", By.desc("Show $named on the page"), "the switch that shows those words")
         appearances("share-sheet", By.res("share-sheet"), "the Share sheet")
-        hideWord("group")
 
-        // Preview in posts and chats shows the picture and the title a post would show for the link.
+        // Preview in posts and chats shows the picture and the title a post would show for the link. A night mode change
+        // makes the sheet again without the choices made in it, so its pictures come before the first word is hidden.
         inSheet("share-sheet", By.res("share-posts-picture"), "the preview's picture")
         val postTitle = inSheet("share-sheet", By.res("share-posts-title"), "the preview's title").text
-        assertTrue("The preview's title is $postTitle", postTitle.endsWith("wants your input"))
-        appearances("share-posts", By.res("share-posts-title"), "the preview for posts")
+        assertEquals("Someone wants your input", postTitle)
+        appearances("share-posts", By.res("share-posts-title"), "the preview for posts", sheet = "share-sheet")
+        hideWord("group")
 
         // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
         for (days in listOf(14, 30)) {
@@ -81,7 +83,14 @@ class CardsShareJourney : CardBodyJourney() {
             assertEquals("$days days, after your first week", words)
         }
 
+        // Create link is pressed after a name is typed and before the picture with it is drawn, and the link's preview still
+        // carries the name.
+        typeIn("share-name", "the name people see")
+        home("share-previews-hold")
+        field("share-name").text = "Sam"
+        putKeyboardDown("share-name", "the name people see")
         inSheet("share-sheet", By.res("share-create"), "Create link").tapWhenStill()
+        home("share-previews-draw")
         // Android's own share sheet comes up over the app with the link; dismissing it leaves the Share sheet as it was.
         val chooser = By.pkg(Pattern.compile("com\\.android\\.intentresolver|android"))
         if (!device.wait(Until.hasObject(chooser), WAIT_MS)) fail("Android's share sheet never came up after Create link\n${dump()}")
@@ -90,7 +99,7 @@ class CardsShareJourney : CardBodyJourney() {
         requireLinks(1, "Create link")
         val created = links()
         assertEquals("the link's version after Create link", 1, created.getJSONArray("versions").getInt(0))
-        assertEquals("the preview the share service holds after Create link", listOf(postTitle), posts())
+        assertEquals("the preview the share service holds after Create link", listOf("Sam wants your input"), posts())
         // The title as shared holds the hidden word's place, so a Create link that dropped Hide words fails here.
         val shared = created.getJSONArray("titles").getString(0)
         assertFalse("Create link shared the hidden word: $shared", shared.contains("group"))
@@ -131,6 +140,7 @@ class CardsShareJourney : CardBodyJourney() {
         hideWord("reads")
         inSheet("share-sheet", By.res("share-posts-switch"), "the preview's switch").tapWhenStill()
         inSheet("share-sheet", By.res("share-posts-owed"), "the line saying Update link takes the preview away")
+        assertFalse("The sheet says what is not true until Update link\n${dump()}", device.hasObject(By.res("share-posts-says")))
         val update = inSheet("share-sheet", By.res("share-update").enabled(true), "Update link once a word was hidden")
         update.tapWhenStill()
         if (!CardNodes.waitUntil(WAIT_MS) { links().getJSONArray("versions").let { it.length() == 1 && it.getInt(0) == 2 } }) {
@@ -178,10 +188,18 @@ class CardsShareJourney : CardBodyJourney() {
         // windows, already drawn, for a moment after the new activity is resumed and before the new sheet shows, so only
         // a sheet alone in a window that came after the change answers.
         CardNodes.waitForDrawn(WAIT_MS) { marker -> drawnSheet(marker) }
-        val field = inSheet("share-sheet", By.res("share-hide-field"), "Hide words")
-        field.tapWhenStill()
-        if (!CardNodes.waitUntil(WAIT_MS) { hideField()?.isFocused == true }) {
-            fail("The tap on Hide words left it without the focus, where Enter would not reach it\n${dump()}")
+        typeIn("share-hide-field", "Hide words")
+        field("share-hide-field").text = word
+        device.pressEnter()
+        inSheet("share-sheet", By.res("share-hidden-word").hasDescendant(By.text(word)), "$word among the hidden words")
+        putKeyboardDown("share-hide-field", "Hide words")
+    }
+
+    /** Taps the Share sheet's field `tag` and waits until it takes what is typed. */
+    private fun typeIn(tag: String, why: String) {
+        inSheet("share-sheet", By.res(tag), why).tapWhenStill()
+        if (!CardNodes.waitUntil(WAIT_MS) { node(tag)?.isFocused == true }) {
+            fail("The tap on $why left it without the focus, where Enter would not reach it\n${dump()}")
         }
         // The field can hold the focus while its keyboard is still on its way: a sheet made again gets its keyboard
         // slowly, and the app hides and shows one still down 0.7 s after the field asked for it (`KeyboardComesUp`).
@@ -189,29 +207,33 @@ class CardsShareJourney : CardBodyJourney() {
         // hidden has stayed up once the focus left the field, so the word goes in as a person types it: once the
         // keyboard is up and no look at it is still to come, which is also when the keyboard journeys close one.
         if (!CardNodes.waitUntil(WAIT_MS) { CardNodes.keyboard(instrumentation) != null && keyboardLooksToCome() == 0 }) {
-            fail("No keyboard came for Hide words once it held the focus, even after the app's look at it\n${dump()}")
+            fail("No keyboard came for $why once it held the focus, even after the app's look at it\n${dump()}")
         }
-        field.text = word
-        device.pressEnter()
-        inSheet("share-sheet", By.res("share-hidden-word").hasDescendant(By.text(word)), "$word among the hidden words")
+    }
+
+    /** The Share sheet's field `tag`, on the screen while it is typed in. */
+    private fun field(tag: String): UiObject2 = requireVisible(By.res(tag), "the field $tag")
+
+    /** Takes the focus off the Share sheet's field `tag`, which puts its keyboard down. */
+    private fun putKeyboardDown(tag: String, why: String) {
         // The field's own Done keeps the keyboard up, where it would take a tap meant for the sheet's buttons. Back reaches
         // the keyboard only once the keyboard's back handler is in the sheet's window, which can come seconds after the
         // keyboard shows on a sheet made again, and until then the sheet's own Back closes the sheet. Taking the focus off
         // the field puts the keyboard down without Back, as a keyboard-down button's clearing of the focus does.
-        val cleared = hideField()?.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS)
-        if (!CardNodes.waitUntil(WAIT_MS) { hideField()?.isFocused != true && CardNodes.keyboard(instrumentation) == null }) {
-            fail("The keyboard stayed up once Hide words was asked to give up the focus, which it answered $cleared\n${dump()}")
+        val cleared = node(tag)?.performAction(AccessibilityNodeInfo.ACTION_CLEAR_FOCUS)
+        if (!CardNodes.waitUntil(WAIT_MS) { node(tag)?.isFocused != true && CardNodes.keyboard(instrumentation) == null }) {
+            fail("The keyboard stayed up once $why was asked to give up the focus, which it answered $cleared\n${dump()}")
         }
         requireVisible(By.res("share-sheet"), "the Share sheet once the keyboard closed")
     }
 
     /**
-     * Hide words' node as the sheet's window holds it now, read past the accessibility cache, or null while no window
-     * holds it. Its own focused state is read, since the system's input-focus search asks Compose for a focused node it
+     * The node of the field `tag` as the sheet's window holds it now, read past the accessibility cache, or null while no
+     * window holds it. Its own focused state is read, since the system's input-focus search asks Compose for a focused node it
      * had not yet noted while the field held the focus and the keyboard was up. Compose clears a focused node's focus
      * when this node is asked to (`ACTION_CLEAR_FOCUS`).
      */
-    private fun hideField(): AccessibilityNodeInfo? = windows().values.firstNotNullOfOrNull { find(it, "share-hide-field") }
+    private fun node(tag: String): AccessibilityNodeInfo? = windows().values.firstNotNullOfOrNull { find(it, tag) }
 
     /** The old window can still have a drawn preview while the new one is waiting for its first. */
     private fun drawnSheet(marker: String): Boolean {
@@ -242,19 +264,33 @@ class CardsShareJourney : CardBodyJourney() {
             waitFor(selector, 1_000)?.let { return it }
             waitFor(By.res(sheet), 1_000)?.scroll(Direction.DOWN, 0.6f)
         }
+        // What the sheet was already scrolled past, such as the name above the preview for posts.
+        repeat(SHEET_SCROLLS * 2) {
+            waitFor(selector, 1_000)?.let { return it }
+            waitFor(By.res(sheet), 1_000)?.scroll(Direction.UP, 0.6f)
+        }
         return requireVisible(selector, why)
     }
 
-    /** The light and dark pictures of what `showing` holds, as the iPhone's `appearances`. */
-    private fun appearances(name: String, showing: BySelector, why: String) {
+    /**
+     * The light and dark pictures of what `showing` holds, as the iPhone's `appearances`; what sits down a `sheet` is
+     * scrolled to again, since the sheet is made again with each change.
+     */
+    private fun appearances(name: String, showing: BySelector, why: String, sheet: String? = null) {
+        fun show(what: String) {
+            if (sheet == null) { requireVisible(showing, what); return }
+            // The old window's sheet can still answer until the new one is drawn (`hideWord`).
+            CardNodes.waitForDrawn(WAIT_MS) { marker -> drawnSheet(marker) }
+            inSheet(sheet, showing, what)
+        }
         picture("$name-light")
         beforeNight = windows().keys
         night(true)
-        requireVisible(showing, "$why, in dark")
+        show("$why, in dark")
         picture("$name-dark")
         beforeNight = windows().keys
         night(false)
-        requireVisible(showing, "$why, back in light")
+        show("$why, back in light")
     }
 
     /** The body's words with the count 1 drawn after `label`, in the label's own node or the one after it. */

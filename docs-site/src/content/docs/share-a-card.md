@@ -35,7 +35,7 @@ Cards that sign in, pay, open a secret or ask for your consent cannot be shared,
 ## Preview in posts and chats
 
 When you post a link, apps show a picture and a title with it.
-The Share panel shows exactly what they will show: your name, whether the card wants input or is one to read, and until when it is open, never a word of the card.
+The Share panel shows exactly what they will show: your name, whether the card wants input or is one to read, how many choices it holds, and until when it is open, never a word of the card.
 Anyone who sees the link sees them, apps may keep them after the link ends, and our share service can read them while it answers a request for the link.
 
 Turn **Preview in posts and chats** off to show the same picture as every other link; the next link starts with your last choice.

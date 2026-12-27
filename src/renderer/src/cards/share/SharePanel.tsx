@@ -155,10 +155,12 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
     setBusy("create");
     setRefusal(null);
     try {
+      const now = await posts.settled();
+      if (!now.choices) return;
       const made = await window.infinitary.cardLinks.create(
         cardId,
-        choices,
-        look(preview?.digest, posts.id),
+        now.choices,
+        look(now.digest, now.post),
       );
       if (made.ok) {
         setLink(made.link);
@@ -176,10 +178,12 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
     setBusy("update");
     setRefusal(null);
     try {
+      const now = await posts.settled();
+      if (!now.choices) return;
       const sent = await window.infinitary.cardLinks.update(
         link.id,
-        choices,
-        look(preview?.digest, posts.id),
+        now.choices,
+        look(now.digest, now.post),
       );
       if (sent.ok) {
         setLink(sent.link);

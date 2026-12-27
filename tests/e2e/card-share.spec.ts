@@ -470,6 +470,8 @@ test("Create link sends the preview the panel shows, and turning the switch off 
   const posts = panel(page).locator("[data-share-posts]");
   const title = posts.locator("[data-share-posts-title]");
   const says = posts.locator("[data-share-posts-says]");
+  /** Every line beside the picture, in order: what Update link would change, then who sees the preview. */
+  const lines = posts.locator("p");
   const owed = posts.locator("[data-share-posts-owed]");
   const picture = posts.locator("img");
   const toggle = posts.getByRole("switch", { name: m.cardSharePosts() });
@@ -533,12 +535,12 @@ test("Create link sends the preview the panel shows, and turning the switch off 
     await test.step("the switch turned off from the keyboard changes the open link only at Update link", async () => {
       await focusOn(toggle);
       await page.keyboard.press("Space");
-      await expect(says).toHaveText(m.cardSharePostsOff());
       await expect(title).toHaveText(SEALED_WORDS.title);
-      await expect(owed).toHaveText(m.cardSharePostsRemove());
+      // The service can still read the link's preview, so the panel does not yet say it can read nothing.
+      await expect(lines).toHaveText([m.cardSharePostsRemove()]);
       expect(await kept()).toBeDefined();
       await update.click();
-      await expect(owed).toHaveCount(0);
+      await expect(lines).toHaveText([m.cardSharePostsOff()]);
       await expect(url).toHaveText(/\/c\/[A-Za-z0-9_-]{22}#[A-Za-z0-9_-]{43}$/);
       expect(await kept()).toBeUndefined();
       await closePanel();
@@ -548,11 +550,38 @@ test("Create link sends the preview the panel shows, and turning the switch off 
       await openPanel(DECISION);
       await expect(toggle).not.toBeChecked();
       await toggle.click();
-      await expect(owed).toHaveText(m.cardSharePostsAdd());
+      await expect(lines).toHaveText([m.cardSharePostsAdd(), m.cardSharePostsOn()]);
       const shown = await shownPicture();
       await update.click();
       await expect(owed).toHaveCount(0);
       expect((await kept())?.picture.toString("base64") === shown).toBe(true);
+    });
+
+    await test.step("Update link and Create link pressed right after a name is typed send the preview with that name", async () => {
+      await name.fill("Ana");
+      await update.click();
+      await expect.poll(async () => (await kept())?.said.title).toBe(`Ana ${m.cardPostAsks()}`);
+      await panel(page).locator("[data-share-end]").click();
+      await expect(url).toHaveCount(0);
+      await name.fill(NAME);
+      await panel(page).locator("[data-share-create]").click();
+      await expect(url).toBeVisible();
+      const read = await kept();
+      expect(read?.said.title).toBe(`${NAME} ${m.cardPostAsks()}`);
+      expect(read?.picture.toString("base64") === (await shownPicture())).toBe(true);
+      await panel(page).locator("[data-share-end]").click();
+      await expect(url).toHaveCount(0);
+      await closePanel();
+    });
+
+    await test.step("Create link pressed as the panel opens waits for the first picture", async () => {
+      await showCard(page, DECISION);
+      await stageAtRest(page);
+      await openCardMenu(page);
+      await page.getByRole("menuitem", { name: m.cardShareOpen() }).click();
+      await panel(page).locator("[data-share-create]").click();
+      await expect(url).toBeVisible();
+      expect((await kept())?.said.title).toBe(`${m.cardPostSomeone()} ${m.cardPostAsks()}`);
       await closePanel();
     });
 

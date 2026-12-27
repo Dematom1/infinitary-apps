@@ -35,7 +35,7 @@ Cartões que fazem login, pagam, abrem um segredo ou pedem o seu consentimento n
 ## Prévia em posts e chats {#preview-in-posts-and-chats}
 
 Quando você publica um link, os apps mostram com ele uma imagem e um título.
-O painel de compartilhamento mostra exatamente o que eles vão mostrar: o seu nome, se o cartão pede opinião ou é para ler, e até quando está aberto, nunca uma palavra do cartão.
+O painel de compartilhamento mostra exatamente o que eles vão mostrar: o seu nome, se o cartão pede opinião ou é para ler, quantas opções ele tem e até quando está aberto, nunca uma palavra do cartão.
 Quem vê o link vê os dois, os apps podem guardá-los depois que o link terminar, e o nosso serviço de compartilhamento pode lê-los enquanto responde a um pedido do link.
 
 Desative **Prévia em posts e chats** para mostrar a mesma imagem que qualquer outro link; o próximo link começa com a sua última escolha.

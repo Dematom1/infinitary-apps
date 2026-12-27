@@ -141,19 +141,20 @@ struct PhoneCardLinksTests {
         #expect(try !JSONDecoder().decode(PhoneLinkPost.self, from: Data(#"{"offered":false}"#.utf8)).offered)
         let own = try post(#","id":"p1""#)
         #expect(own.title == "Sam shared a card")
-        #expect(PhoneCardLinks.postWords(own, on: true) == PhoneMessages.cardSharePostsOn())
+        #expect(PhoneCardLinks.postWords(own, on: true, owed: .add) == PhoneMessages.cardSharePostsOn())
         #expect(PhoneCardLinks.postOwed(own, on: true, link: link(nil)) == .add)
         #expect(PhoneCardLinks.postOwed(own, on: true, link: link("unsure")) == .add)
         #expect(PhoneCardLinks.postOwed(own, on: true, link: link("kept")) == nil)
         let off = try post(#","sealed":"off""#)
-        #expect(PhoneCardLinks.postWords(off, on: false) == PhoneMessages.cardSharePostsOff())
+        #expect(PhoneCardLinks.postWords(off, on: false, owed: nil) == PhoneMessages.cardSharePostsOff())
         #expect(PhoneCardLinks.postOwed(off, on: false, link: link("kept")) == .remove)
+        #expect(PhoneCardLinks.postWords(off, on: false, owed: .remove) == nil)
         #expect(PhoneCardLinks.postOwed(off, on: false, link: link(nil)) == nil)
-        #expect(PhoneCardLinks.postWords(try post(#","sealed":"scripts""#), on: true) == PhoneMessages.cardSharePostsScripts())
-        // A drawing that failed changes nothing about a link that has a preview.
+        #expect(PhoneCardLinks.postWords(try post(#","sealed":"scripts""#), on: true, owed: nil) == PhoneMessages.cardSharePostsScripts())
+        // Update link takes a preview away where the new one could not be drawn, so the sheet says so.
         let failed = try post(#","sealed":"failed""#)
-        #expect(PhoneCardLinks.postWords(failed, on: true) == PhoneMessages.cardSharePostsFailed())
-        #expect(PhoneCardLinks.postOwed(failed, on: true, link: link("kept")) == nil)
+        #expect(PhoneCardLinks.postWords(failed, on: true, owed: nil) == PhoneMessages.cardSharePostsFailed())
+        #expect(PhoneCardLinks.postOwed(failed, on: true, link: link("kept")) == .remove)
     }
 
     @Test func choicesLeaveAnEmptyNameOut() throws {

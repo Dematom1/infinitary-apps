@@ -43,8 +43,8 @@ describe("a link's own preview", () => {
       },
       post: {
         title: "Sam wants your input",
-        titleOnX: "3 choices · Open until January 14",
-        description: "Open the card to answer",
+        titleOnX: "Open the card to answer",
+        description: "3 choices · Open until January 14",
       },
     });
   });
@@ -56,7 +56,7 @@ describe("a link's own preview", () => {
       "2 choices · Open until January 14",
     ]);
     const told = await words({ buttons: BUTTONS.slice(0, 1) });
-    expect([told.post.title, told.picture.foot, told.post.description]).toEqual([
+    expect([told.post.title, told.post.description, told.post.titleOnX]).toEqual([
       "Sam shared a card",
       "Open until January 14",
       "Open the card to read it",
@@ -102,8 +102,8 @@ describe("a link's own preview", () => {
     const picture = readFileSync(join(import.meta.dirname, "../../main/linkPreview/sealed.jpg"));
     const post = {
       title: "Sam shared a card",
-      titleOnX: "Open until January 14",
-      description: "…",
+      titleOnX: "Open the card to read it",
+      description: "Open until January 14 …",
     };
     const sealed = Buffer.from(sealPreview(code, post, picture));
     const read = openedPreview(

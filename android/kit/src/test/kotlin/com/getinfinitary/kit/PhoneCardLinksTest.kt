@@ -199,19 +199,20 @@ class PhoneCardLinksTest {
         assertNull(PhoneCardLinks.Post.read(json(mapOf("offered" to false))))
         val own = post("id" to "p-1")!!
         assertEquals("Sam shared a card", own.title)
-        assertEquals(PhoneMessages.`cardSharePostsOn`(), PhoneCardLinks.postWords(own, true))
+        assertEquals(PhoneMessages.`cardSharePostsOn`(), PhoneCardLinks.postWords(own, true, PhoneCardLinks.PostOwed.Add))
         assertEquals(PhoneCardLinks.PostOwed.Add, PhoneCardLinks.postOwed(own, true, link(null)))
         assertEquals(PhoneCardLinks.PostOwed.Add, PhoneCardLinks.postOwed(own, true, link("unsure")))
         assertNull(PhoneCardLinks.postOwed(own, true, link("kept")))
         val off = post("sealed" to "off")!!
-        assertEquals(PhoneMessages.`cardSharePostsOff`(), PhoneCardLinks.postWords(off, false))
+        assertEquals(PhoneMessages.`cardSharePostsOff`(), PhoneCardLinks.postWords(off, false, null))
         assertEquals(PhoneCardLinks.PostOwed.Remove, PhoneCardLinks.postOwed(off, false, link("kept")))
+        assertNull(PhoneCardLinks.postWords(off, false, PhoneCardLinks.PostOwed.Remove))
         assertNull(PhoneCardLinks.postOwed(off, false, link(null)))
-        assertEquals(PhoneMessages.`cardSharePostsScripts`(), PhoneCardLinks.postWords(post("sealed" to "scripts")!!, true))
-        // A drawing that failed changes nothing about a link that has a preview.
+        assertEquals(PhoneMessages.`cardSharePostsScripts`(), PhoneCardLinks.postWords(post("sealed" to "scripts")!!, true, null))
+        // Update link takes a preview away where the new one could not be drawn, so the sheet says so.
         val failed = post("sealed" to "failed")!!
-        assertEquals(PhoneMessages.`cardSharePostsFailed`(), PhoneCardLinks.postWords(failed, true))
-        assertNull(PhoneCardLinks.postOwed(failed, true, link("kept")))
+        assertEquals(PhoneMessages.`cardSharePostsFailed`(), PhoneCardLinks.postWords(failed, true, null))
+        assertEquals(PhoneCardLinks.PostOwed.Remove, PhoneCardLinks.postOwed(failed, true, link("kept")))
     }
 
     @Test fun aHomeWithoutTheChangesIsAskedNothingAndOffersNoMenu() = runTest {

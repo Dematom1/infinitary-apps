@@ -35,7 +35,7 @@ Karten, die sich anmelden, bezahlen, ein Geheimnis öffnen oder um deine Zustimm
 ## Vorschau in Beiträgen und Chats {#preview-in-posts-and-chats}
 
 Wenn du einen Link postest, zeigen Apps ein Bild und einen Titel dazu.
-Das Teilen-Fenster zeigt genau das, was sie zeigen werden: deinen Namen, ob die Karte eine Rückmeldung möchte oder zum Lesen ist und bis wann sie offen ist, nie ein Wort der Karte.
+Das Teilen-Fenster zeigt genau das, was sie zeigen werden: deinen Namen, ob die Karte eine Rückmeldung möchte oder zum Lesen ist, wie viele Auswahlmöglichkeiten sie hat und bis wann sie offen ist, nie ein Wort der Karte.
 Wer den Link sieht, sieht beides, Apps können beides behalten, nachdem der Link endet, und unser Teilen-Dienst kann beides lesen, während er eine Anfrage nach dem Link beantwortet.
 
 Schalte **Vorschau in Beiträgen und Chats** aus, um dasselbe Bild wie jeder andere Link zu zeigen; der nächste Link beginnt mit deiner letzten Wahl.

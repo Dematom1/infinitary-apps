@@ -284,7 +284,7 @@ try {
   // The phone's Report sheet reads and sends a report only through a home that lists this change.
   const outputReportChange = "output-report";
   if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${outputReportChange}.md`))) throw new Error(`No contract change ${outputReportChange}`);
-  const { CARD_LINK_ALLOWANCE, HIDDEN_WORDS_MAX, HIDDEN_WORD_MAX } = await runner.import<typeof import("../src/shared/cardLinks.ts")>(join(REPO_ROOT, "src/shared/cardLinks.ts"));
+  const { CARD_LINK_ALLOWANCE, HIDDEN_WORDS_MAX, HIDDEN_WORD_MAX, LINK_PREVIEW_WAIT_MS } = await runner.import<typeof import("../src/shared/cardLinks.ts")>(join(REPO_ROOT, "src/shared/cardLinks.ts"));
   const { SHARED_NAME_MAX } = await runner.import<typeof import("../src/shared/share/sharedCard.ts")>(join(REPO_ROOT, "src/shared/share/sharedCard.ts"));
   const cardLinksChange = "card-links";
   const cardLinkInputChange = "card-link-input";
@@ -486,6 +486,7 @@ public enum PhoneContract {
     public static let shareHiddenWords = ${HIDDEN_WORDS_MAX}
     public static let shareHiddenWord = ${HIDDEN_WORD_MAX}
     public static let shareName = ${SHARED_NAME_MAX}
+    public static let sharePreviewWaitMs = ${LINK_PREVIEW_WAIT_MS}
     public static let takeBackWindowMs: Double = ${TAKE_BACK_WINDOW_MS}
     public static let cards = ${JSON.stringify(reads.cards)}
     public static let feed = ${JSON.stringify(reads.feed)}
@@ -766,6 +767,7 @@ public enum PhoneContract {
     `    const val shareHiddenWords = ${HIDDEN_WORDS_MAX}`,
     `    const val shareHiddenWord = ${HIDDEN_WORD_MAX}`,
     `    const val shareName = ${SHARED_NAME_MAX}`,
+    `    const val sharePreviewWaitMs: Long = ${LINK_PREVIEW_WAIT_MS}`,
     `    const val takeBackWindowMs: Double = ${ktDouble(TAKE_BACK_WINDOW_MS)}`,
     ktConst("cards", reads.cards),
     ktConst("feed", reads.feed),

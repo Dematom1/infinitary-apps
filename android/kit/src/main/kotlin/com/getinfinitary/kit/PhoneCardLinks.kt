@@ -142,8 +142,12 @@ object PhoneCardLinks {
     /** What Update link would change about the link's preview. */
     enum class PostOwed { Add, Remove }
 
-    /** The sentence under the preview, as SharePosts.tsx: who sees it, or why the link shows the shared picture. */
-    fun postWords(post: Post, on: Boolean): String = when {
+    /**
+     * The sentence under the preview, as SharePosts.tsx: who sees it, or why the link shows the shared picture. It is about
+     * the link as Update link would leave it, so there is none while the link holds a preview it would take away.
+     */
+    fun postWords(post: Post, on: Boolean, owed: PostOwed?): String? = when {
+        owed == PostOwed.Remove -> null
         !on -> PhoneMessages.`cardSharePostsOff`()
         post.sealed == "scripts" -> PhoneMessages.`cardSharePostsScripts`()
         post.sealed == "failed" -> PhoneMessages.`cardSharePostsFailed`()
@@ -152,7 +156,7 @@ object PhoneCardLinks {
 
     /** Whether Update link would change what the link shows in posts: add the preview shown, or take one away. */
     fun postOwed(post: Post?, on: Boolean, link: Link): PostOwed? = when {
-        post == null || post.sealed == "failed" -> null
+        post == null -> null
         on && post.id != null -> PostOwed.Add.takeIf { link.preview != "kept" }
         else -> PostOwed.Remove.takeIf { link.preview != null }
     }

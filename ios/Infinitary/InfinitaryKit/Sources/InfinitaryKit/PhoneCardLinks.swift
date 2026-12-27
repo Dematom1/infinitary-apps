@@ -421,8 +421,10 @@ public enum PhoneCardLinks {
         }
     }
 
-    /// The sentence under the preview, as SharePosts.tsx: who sees it, or why the link shows the shared picture.
-    public static func postWords(_ post: PhoneLinkPost, on: Bool) -> String {
+    /// The sentence under the preview, as SharePosts.tsx: who sees it, or why the link shows the shared picture. It is
+    /// about the link as Update link would leave it, so there is none while the link holds a preview it would take away.
+    public static func postWords(_ post: PhoneLinkPost, on: Bool, owed: PhonePostOwed?) -> String? {
+        if owed == .remove { return nil }
         if !on { return PhoneMessages.cardSharePostsOff() }
         switch post.sealed {
         case "scripts": return PhoneMessages.cardSharePostsScripts()
@@ -433,7 +435,7 @@ public enum PhoneCardLinks {
 
     /// Whether Update link would change what the link shows in posts: add the preview shown, or take one away.
     public static func postOwed(_ post: PhoneLinkPost?, on: Bool, link: PhoneCardLink) -> PhonePostOwed? {
-        guard let post, post.sealed != "failed" else { return nil }
+        guard let post else { return nil }
         if on, post.id != nil { return link.preview == "kept" ? nil : .add }
         return link.preview == nil ? nil : .remove
     }

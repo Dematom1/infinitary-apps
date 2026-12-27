@@ -1,4 +1,10 @@
-import type { CardLinkView, LinkPost, ShareChoices, ShareLook } from "@shared/cardLinks";
+import {
+  type CardLinkView,
+  LINK_PREVIEW_WAIT_MS,
+  type LinkPost,
+  type ShareChoices,
+  type ShareLook,
+} from "@shared/cardLinks";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -18,9 +24,19 @@ type Offered = Extract<LinkPost, { offered: true }>;
 export type SharePostsState = {
   shown: Offered | null;
   on: boolean;
-  /** The preview a press sends: the one now shown, while the switch is on. */
+  /** The preview now shown for the link, while the switch is on. */
   id: string | undefined;
   toggle: (on: boolean) => void;
+  /**
+   * What a press sends: the choices, the card's version and the preview shown, once the picture has caught up with
+   * them. A press can come before it does, such as right after a name is typed, and would otherwise make a link with
+   * no preview; one that never catches up holds the press no longer than Create link waits to send it.
+   */
+  settled: () => Promise<{
+    choices: ShareChoices | null;
+    digest: string | undefined;
+    post: string | undefined;
+  }>;
 };
 
 /** What a post would show for these choices, asked again as they, the card or the link change. */
@@ -39,27 +55,35 @@ export function useSharePosts(
     choices && facts.digest
       ? JSON.stringify([choices, facts.digest, facts.linkId, switches])
       : undefined;
-  const latest = useRef(choices);
-  latest.current = choices;
+  const latest = useRef({ choices, digest: facts.digest, wanted });
+  latest.current = { choices, digest: facts.digest, wanted };
+  /** What the picture shown was asked for; undefined before the first answer and while the switch is being saved. */
+  const answered = useRef<string>();
+  const id = useRef<string>();
+  const waiting = useRef<(() => void)[]>([]);
   useEffect(() => {
     const at = ++asked.current;
     if (!wanted) return;
+    const answer = (offered: Offered | null) => {
+      if (at !== asked.current) return;
+      setShown(offered);
+      if (offered) setOn(offered.on);
+      answered.current = wanted;
+      id.current = offered?.id;
+      if (latest.current.wanted !== wanted) return;
+      for (const go of waiting.current.splice(0)) go();
+    };
     const timer = setTimeout(
       () => {
-        if (!latest.current) return;
-        window.infinitary.cardLinks.post(cardId, latest.current, look.current()).then(
-          (answer) => {
-            if (at !== asked.current) return;
-            setShown(answer.offered ? answer : null);
-            if (answer.offered) setOn(answer.on);
-          },
+        const { choices: now } = latest.current;
+        if (!now) return;
+        window.infinitary.cardLinks.post(cardId, now, look.current()).then(
+          (post) => answer(post.offered ? post : null),
           // A first mate's computer older than previews has no such door; its links show the picture all links share.
-          () => {
-            if (at === asked.current) setShown(null);
-          },
+          () => answer(null),
         );
       },
-      at === 1 ? 0 : TYPING_MS,
+      answered.current === undefined ? 0 : TYPING_MS,
     );
     return () => clearTimeout(timer);
   }, [cardId, wanted]);
@@ -69,10 +93,23 @@ export function useSharePosts(
     id: on ? shown?.id : undefined,
     toggle: (next) => {
       setOn(next);
-      window.infinitary.cardLinks.postSwitch(next).then(
-        () => setSwitches((count) => count + 1),
-        () => setOn(!next),
-      );
+      // An answer still on its way was asked with the switch as it stood.
+      asked.current += 1;
+      answered.current = undefined;
+      window.infinitary.cardLinks
+        .postSwitch(next)
+        .catch(() => setOn(!next))
+        .then(() => setSwitches((count) => count + 1));
+    },
+    settled: async () => {
+      const caughtUp = () => answered.current === latest.current.wanted;
+      if (!caughtUp())
+        await new Promise<void>((done) => {
+          waiting.current.push(done);
+          setTimeout(done, LINK_PREVIEW_WAIT_MS);
+        });
+      const { choices: now, digest } = latest.current;
+      return { choices: now, digest, post: caughtUp() ? id.current : undefined };
     },
   };
 }
@@ -82,7 +119,7 @@ export function postsOwed(
   { shown, id }: SharePostsState,
   link: Pick<CardLinkView, "preview">,
 ): "add" | "remove" | undefined {
-  if (!shown || shown.sealed === "failed") return undefined;
+  if (!shown) return undefined;
   if (id) return link.preview === "kept" ? undefined : "add";
   return link.preview ? "remove" : undefined;
 }
@@ -164,14 +201,17 @@ export function SharePosts({
             gap: "var(--space-2)",
           }}
         >
-          <p data-share-posts-says="" style={QUIET}>
-            {sentence(shown, on)}
-          </p>
           {owed ? (
             <p data-share-posts-owed={owed} style={{ ...QUIET, color: "var(--fg-1)" }}>
               {owed === "add" ? m.cardSharePostsAdd() : m.cardSharePostsRemove()}
             </p>
           ) : null}
+          {/* The sentence is about the link as Update link would leave it, so it is untrue while the link holds a preview. */}
+          {owed === "remove" ? null : (
+            <p data-share-posts-says="" style={QUIET}>
+              {sentence(shown, on)}
+            </p>
+          )}
         </div>
       </div>
     </section>

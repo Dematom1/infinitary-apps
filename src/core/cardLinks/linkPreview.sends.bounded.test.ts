@@ -113,19 +113,19 @@ function* orders(length: number): Generator<Step[]> {
 
 type Setting = { card: Card; drawer: LinkPreviewDrawer; previews: boolean };
 
-/** Runs one order of steps as the panel would, checking after each what the service holds; the previews that left. */
-async function run(steps: readonly Step[], setting: Setting): Promise<number> {
+/** The app's card links on an empty record, at a service that takes previews as `setting` says. */
+function linksFor(
+  setting: Setting,
+  heard: { request?: (method: string, url: string) => void; emit?: () => void } = {},
+): CardLinks {
   db.exec(
     "DELETE FROM card_links; DELETE FROM card_link_fingerprint; DELETE FROM card_link_preview_switch;",
   );
   standIn.previews = setting.previews;
-  const store = new CardLinkStore(db);
-  let step: Step = "show";
-  const sentBy: Step[] = [];
-  const links = new CardLinks({
-    store,
+  return new CardLinks({
+    store: new CardLinkStore(db),
     client: new ShareServiceClient(address, async (input, init) => {
-      if (init?.method === "PUT" && String(input).endsWith("/preview")) sentBy.push(step);
+      heard.request?.(init?.method ?? "GET", String(input));
       return fetch(input, init);
     }),
     channel: "alpha",
@@ -138,7 +138,18 @@ async function run(steps: readonly Step[], setting: Setting): Promise<number> {
     readFile: () => undefined,
     drawer: setting.drawer,
     now: () => Date.now(),
-    emit: () => {},
+    emit: () => heard.emit?.(),
+  });
+}
+
+/** Runs one order of steps as the panel would, checking after each what the service holds; the previews that left. */
+async function run(steps: readonly Step[], setting: Setting): Promise<number> {
+  let step: Step = "show";
+  const sentBy: Step[] = [];
+  const links = linksFor(setting, {
+    request: (method, url) => {
+      if (method === "PUT" && url.endsWith("/preview")) sentBy.push(step);
+    },
   });
   let name = 0;
   let on = true;
@@ -193,10 +204,12 @@ async function run(steps: readonly Step[], setting: Setting): Promise<number> {
       else {
         if (!kept) throw new Error(`${where}: the preview the panel showed never left`);
         const read = openedPreview(kept, sent.link.url);
-        expect([read.said.title, read.said.description], where).toEqual([
-          due.title,
-          due.description,
-        ]);
+        // X's own title is the plan's, "Open the card to answer"; no panel shows it.
+        expect(read.said, where).toEqual({
+          title: due.title,
+          titleOnX: "Open the card to answer",
+          description: due.description,
+        });
         expect(read.picture.toString("base64") === due.picture, where).toBe(true);
         expect(read.words, where).not.toContain(HIDDEN_WORD);
         expect(read.picture.includes(HIDDEN_WORD), where).toBe(false);
@@ -240,4 +253,29 @@ describe("what the share service can read", () => {
     },
     120_000,
   );
+});
+
+// From the plan's words that Create link never fails for a preview, and a defect its review found.
+describe("a preview whose arrival the app fails to record", () => {
+  it("leaves Create link, Update link and End link working", async () => {
+    let failures = 1;
+    const links = linksFor(
+      { card: PLAIN, drawer: DRAWS, previews: true },
+      {
+        emit: () => {
+          if (failures-- > 0) throw new Error("the window went away");
+        },
+      },
+    );
+    const choices: ShareChoices = { show: [], hide: [], leaveOut: [], days: 7, name: "Sam" };
+    const page = links.preview(PLAIN.id, choices, LOOK);
+    const post = await links.post(PLAIN.id, choices, LOOK);
+    if (!page.ok || !post.offered) throw new Error("the panel shows no page or preview");
+    const press = { ...LOOK, seen: page.preview.digest, post: post.id };
+    const made = await links.create(PLAIN.id, choices, press);
+    if (!made.ok) throw new Error(`Create link: ${made.refusal}`);
+    expect(failures).toBeLessThan(1);
+    expect((await links.update(made.link.id, choices, press)).ok).toBe(true);
+    expect(await links.end(made.link.id)).toEqual({ ok: true });
+  });
 });

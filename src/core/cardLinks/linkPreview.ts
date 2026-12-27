@@ -28,7 +28,7 @@ export type LinkPictureWords = {
   foot: string;
 };
 
-/** The words beside the picture: the title, X's shorter one, and the description. */
+/** The words beside the picture: the title, the one X lays over the picture, and the description. */
 export type LinkPostWords = { title: string; titleOnX: string; description: string };
 
 /** Draws the picture in a window of the host's own, and holds the picture every other link shares. */
@@ -113,8 +113,8 @@ export async function postWords(
       picture: { language: copy.language, name: who, what, foot },
       post: {
         title: oneLine(m.cardPostTitle({ who, what }), POST_TITLE_MAX),
-        titleOnX: oneLine(foot, POST_TITLE_MAX),
-        description: oneLine(asks ? m.cardPostAnswer() : m.cardPostRead(), POST_DESCRIPTION_MAX),
+        titleOnX: oneLine(asks ? m.cardPostAnswer() : m.cardPostRead(), POST_TITLE_MAX),
+        description: oneLine(foot, POST_DESCRIPTION_MAX),
       },
     };
   });

@@ -9,6 +9,7 @@ import {
   type CardLinkView,
   type CardShareState,
   cardShareable,
+  LINK_PREVIEW_WAIT_MS,
   type LinkPost,
   type ShareChoices,
   type ShareLook,
@@ -54,8 +55,6 @@ import type { ServiceAnswer, ServiceStatus, ShareServiceClient } from "./shareSe
 
 /** How long the service's answer to whether sharing is open holds before a card's menu asks again. */
 const STATUS_HOLDS_MS = 10 * 60_000;
-/** How long Create link waits for a preview on its way before it answers with the link, which the preview then follows. */
-const PREVIEW_WAIT_MS = 3_000;
 /** How many drawn previews are kept for the press that sends one: a panel redraws as its choices change. */
 const DRAWN_KEPT = 12;
 const DAY_MS = 24 * 60 * 60_000;
@@ -444,8 +443,12 @@ export class CardLinks {
       }
       const post = await this.postToSend(cardId, sealed.shared, choices, look, row.expiresAt);
       if (post) {
-        this.sending = this.sendPreview(row, linkKey, post).then(() => this.changed());
-        await Promise.race([this.sending, wait(PREVIEW_WAIT_MS)]);
+        // Every later press waits for this, so a write or view update that throws must not leave it failed; the link
+        // then stays unsure, and Update link is offered.
+        this.sending = this.sendPreview(row, linkKey, post)
+          .then(() => this.changed())
+          .catch(() => undefined);
+        await Promise.race([this.sending, wait(LINK_PREVIEW_WAIT_MS)]);
       }
       this.changed();
       const kept = this.deps.store.get(row.id);

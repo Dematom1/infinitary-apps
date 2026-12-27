@@ -17,13 +17,19 @@ const NAMED = "maple staircase 19";
 const VIEWER = "Ana";
 const NOTE = "Every week is too much for me";
 
+/** A picture still being drawn, held back so a press surely comes before it. */
+const drawing: { held?: Promise<void>; done?: () => void } = {};
+
 const PICTURES = join(import.meta.dirname, "..", "..");
 /**
  * This home has no window to draw in, so every link's own picture is one the desktop app's page drew of "Someone wants your input"
  * (tests/fixtures/pictures/link-preview.jpg); tests/e2e/card-share.spec.ts covers the drawing itself.
  */
 export const phonePreviewDrawer: LinkPreviewDrawer = {
-  draw: async () => readFileSync(join(PICTURES, "tests/fixtures/pictures/link-preview.jpg")),
+  draw: async () => {
+    await drawing.held;
+    return readFileSync(join(PICTURES, "tests/fixtures/pictures/link-preview.jpg"));
+  },
   sealed: async () => readFileSync(join(PICTURES, "src/main/linkPreview/sealed.jpg")),
 };
 
@@ -124,9 +130,23 @@ function phoneShareControls(core: Core, service: Awaited<ReturnType<typeof share
         }),
       };
     },
+    /** Holds back every picture drawn from now on, until `drawPreviews`. */
+    holdPreviews() {
+      drawing.held = new Promise((done) => {
+        drawing.done = done;
+      });
+      return { held: true };
+    },
+    drawPreviews() {
+      drawing.done?.();
+      drawing.held = undefined;
+      return { held: false };
+    },
     /** Another request answers nothing. */
     command(request: string): Promise<unknown> | undefined {
       if (request === "POST share-card") return this.card();
+      if (request === "POST share-previews-hold") return Promise.resolve(this.holdPreviews());
+      if (request === "POST share-previews-draw") return Promise.resolve(this.drawPreviews());
       if (request === "POST share-card-vote") return this.vote();
       if (request === "GET share-card-links") return this.links();
       return undefined;

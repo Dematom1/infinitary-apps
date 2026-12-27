@@ -31,6 +31,9 @@ struct PhoneShareSheet: View {
     @State private var postOn = true
     /// Counts the switch's changes, so the picture is asked for again after each.
     @State private var postSwitches = 0
+    @State private var switching = false
+    /// What the picture shown was asked for, and none while a newer ask is on its way.
+    @State private var postFor: PostAsk?
     @State private var createFrame: CGRect = .zero
     @FocusState private var nameFocused: Bool
 
@@ -70,7 +73,7 @@ struct PhoneShareSheet: View {
         // The preview is refused only for a card that offers no Share; a closed share service answers only a press, so
         // the sheet reads the card's state as it opens and says so at once, as the touch menu's closed row does.
         .task { if case .closed = PhoneCardShareMenu(await session.cardShareState(opening.cardID)) { refusal = .closed } }
-        .task(id: PostAsk(digest: preview?.digest, choices: typedChoices(), link: link?.id, switches: postSwitches)) { await askPost() }
+        .task(id: postAsk) { await askPost() }
         .onChange(of: preview) { _, _ in draw() }
         .onChange(of: scheme) { _, _ in draw() }
         .onChange(of: nameFocused) { _, focused in if !focused { nameEnded() } }
@@ -200,10 +203,12 @@ struct PhoneShareSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipShape(RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous).strokeBorder(PhoneTheme.line) }
-            PhoneNoteLine(PhoneCardLinks.postWords(post, on: postOn)).accessibilityIdentifier("share-posts-says")
             if let owed {
                 PhoneNoteLine(owed == .add ? PhoneMessages.cardSharePostsAdd() : PhoneMessages.cardSharePostsRemove(), color: PhoneTheme.text)
                     .accessibilityIdentifier("share-posts-owed")
+            }
+            if let says = PhoneCardLinks.postWords(post, on: postOn, owed: owed) {
+                PhoneNoteLine(says).accessibilityIdentifier("share-posts-says")
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("share-posts")
@@ -283,25 +288,40 @@ struct PhoneShareSheet: View {
         return fields
     }
 
-    /// The preview a press sends: the one now shown, while the switch is on.
-    private var postShown: String? { postOn ? post?.id : nil }
+    private var postAsk: PostAsk {
+        PostAsk(digest: preview?.digest, choices: typedChoices(), link: link?.id, switches: postSwitches, switching: switching)
+    }
+
+    /// The preview a press sends: the one shown once it has caught up with the choices. A press can come before it does,
+    /// such as right after a name is typed, and would otherwise make a link with no preview; one that never catches up
+    /// holds the press no longer than Create link waits to send it.
+    private func settledPost() async -> String? {
+        let until = ContinuousClock.now + .milliseconds(PhoneContract.sharePreviewWaitMs)
+        while postFor != postAsk, ContinuousClock.now < until { try? await Task.sleep(for: .milliseconds(50)) }
+        return postFor == postAsk ? post?.id : nil
+    }
 
     /// Asked again as the page, the typed name, the link or the switch changes; a newer ask cancels this one.
     private func askPost() async {
-        guard preview != nil, let choices = typedChoices() else { return }
+        let ask = postAsk
+        guard preview != nil, !ask.switching, let choices = ask.choices else { return }
         // Typing rests before the picture is drawn again.
         if post != nil { try? await Task.sleep(for: .milliseconds(250)) }
         guard !Task.isCancelled else { return }
         let answer = await session.linkPost(opening.cardID, choices: choices, look: look())
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, ask == postAsk else { return }
         post = answer
         if let on = answer?.on { postOn = on }
+        postFor = ask
     }
 
     private func switchPosts(_ on: Bool) {
         postOn = on
+        switching = true
         Task {
-            if await session.switchLinkPosts(on) { postSwitches += 1 } else { postOn = !on }
+            if await !session.switchLinkPosts(on) { postOn = !on }
+            postSwitches += 1
+            switching = false
         }
     }
 
@@ -352,12 +372,14 @@ struct PhoneShareSheet: View {
     }
 
     private func create() {
-        guard let choices = typedChoices() else { return }
-        self.choices = choices
+        guard let pressed = typedChoices() else { return }
+        choices = pressed
         busy = true; refusal = nil
         let from = createFrame
         Task {
-            switch await session.createCardLink(opening.cardID, choices: choices, look: look(seen: preview?.digest, post: postShown)) {
+            let post = await settledPost()
+            let now = typedChoices() ?? pressed
+            switch await session.createCardLink(opening.cardID, choices: now, look: look(seen: preview?.digest, post: post)) {
             case .made(let made):
                 link = made; dirty = false
                 PhoneShareActivity.share(made.url, from: from)
@@ -368,11 +390,13 @@ struct PhoneShareSheet: View {
     }
 
     private func update(_ current: PhoneCardLink) {
-        guard let choices = typedChoices() else { return }
-        self.choices = choices
+        guard let pressed = typedChoices() else { return }
+        choices = pressed
         busy = true; refusal = nil
         Task {
-            switch await session.updateCardLink(current.id, choices: choices, look: look(seen: preview?.digest, post: postShown)) {
+            let post = await settledPost()
+            let now = typedChoices() ?? pressed
+            switch await session.updateCardLink(current.id, choices: now, look: look(seen: preview?.digest, post: post)) {
             case .made(let made): link = made; dirty = false
             case .refused(let why):
                 refused(why)
@@ -418,6 +442,8 @@ private struct PostAsk: Equatable {
     let choices: PhoneShareChoices?
     let link: String?
     let switches: Int
+    /// The switch's change is still on its way to the computer, whose answer until then is about the old one.
+    let switching: Bool
 }
 
 /// The phone's own share sheet with the new link, as a popover from Create link on an iPad.

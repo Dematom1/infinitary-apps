@@ -247,7 +247,8 @@ The envelope is checked against `sharedCardSchema` and sealed with a new 32-byte
 ### Preview in posts and chats
 
 A post or chat that shows a link asks the service for the link's address, without the key, and draws the picture and title it answers.
-The service cannot open the card, so the app sends it a preview apart from the card: a picture of 1200 x 630, a title, a shorter title for X, and a description.
+The service cannot open the card, so the app sends it a preview apart from the card: a picture of 1200 x 630, a title, a title for X, and a description.
+X lays its title over the picture, so that one says what to do with the card, which the picture does not say; the description is the number of choices and the closing day.
 The words say who shared the card,
 whether it wants input,
 is one to read or shows a view before and after,
@@ -272,7 +273,10 @@ and that our server can read them.
 The switch starts on and keeps the person's last choice for every next link (`CardLinkStore.previewsOn`).
 Turned off, for a card that runs scripts, or when the picture could not be drawn, the section shows Sealed, the picture and words the service shows for every link without a preview, and says why.
 
+On a shared card whose link still holds a preview the switch, the card or a failed drawing would now take away, the section says only that, since the other sentences become true at Update link (`postsOwed`).
+
 A press names the preview its panel showed (`ShareLook.post`).
+Pressed before the picture has caught up with the choices, such as right after a name is typed, it waits for that picture, three seconds at most, and sends the choices the panel then shows (`useSharePosts`, `settled`; `settledPost` in each phone's Share sheet).
 `CardLinks.postToSend` sends that one only while the switch is on and the copy being sent still gives the very words it was drawn from; anything else sends none.
 So with the switch off nothing the service can read leaves, whatever the order of presses (`linkPreview.sends.bounded.test.ts`).
 The preview is sealed under the code in the link's address, which the service does not keep: it can open the preview only while it answers a request for that address.

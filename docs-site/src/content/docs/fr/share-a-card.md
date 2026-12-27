@@ -35,7 +35,7 @@ Les cartes qui se connectent, paient, ouvrent un secret ou demandent votre conse
 ## Aperçu dans les publications et les discussions {#preview-in-posts-and-chats}
 
 Quand vous publiez un lien, les apps affichent avec lui une image et un titre.
-Le panneau de partage montre exactement ce qu’elles afficheront : votre nom, si la carte demande un avis ou est à lire, et jusqu’à quand elle est ouverte, jamais un mot de la carte.
+Le panneau de partage montre exactement ce qu’elles afficheront : votre nom, si la carte demande un avis ou est à lire, combien de choix elle propose et jusqu’à quand elle est ouverte, jamais un mot de la carte.
 Toute personne qui voit le lien les voit, les apps peuvent les conserver après la fin du lien, et notre service de partage peut les lire pendant qu’il répond à une demande du lien.
 
 Désactivez **Aperçu dans les publications et les discussions** pour afficher la même image que tous les autres liens ; le lien suivant commence avec votre dernier choix.

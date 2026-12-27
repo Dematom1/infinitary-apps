@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,7 +66,9 @@ import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.Base64
@@ -88,6 +91,14 @@ internal data class ShareSheetState(
 ) {
     val owed: PhoneCardLinks.PostOwed? get() = link?.let { PhoneCardLinks.postOwed(post, postOn, it) }
 }
+
+/**
+ * What the preview for posts and chats is drawn from: a change to any part asks for it again. [switching] says the
+ * switch's change is still on its way to the computer, whose answer until then is about the old one.
+ */
+private data class PostAsk(
+    val digest: String?, val choices: PhoneCardLinks.Choices?, val link: String?, val switches: Int, val switching: Boolean,
+)
 
 /** What the Share sheet's controls do; every choice but the name builds the page again at once. */
 internal class ShareSheetActions(
@@ -128,6 +139,9 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     var post by remember { mutableStateOf<PhoneCardLinks.Post?>(null) }
     var postOn by remember { mutableStateOf(true) }
     var postSwitches by remember { mutableIntStateOf(0) }
+    var switching by remember { mutableStateOf(false) }
+    // What the picture shown was asked for, and none while a newer ask is on its way.
+    var postFor by remember { mutableStateOf<PostAsk?>(null) }
     var word by remember { mutableStateOf("") }
     var style by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf("") }
@@ -143,23 +157,40 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
         "post" to shown?.let(::JsonPrimitive),
     )
 
+    fun postAsk() = PostAsk(preview?.digest, choices, link?.id, postSwitches, switching)
+
     // Asked again as the page, a choice, the name, the link or the switch changes; a newer ask cancels this one.
-    LaunchedEffect(preview?.digest, choices, link?.id, postSwitches) {
-        val now = choices ?: return@LaunchedEffect
-        if (preview == null) return@LaunchedEffect
+    val ask = postAsk()
+    LaunchedEffect(ask) {
+        val now = ask.choices ?: return@LaunchedEffect
+        if (preview == null || ask.switching) return@LaunchedEffect
         // Typing rests before the picture is drawn again.
         if (post != null) delay(250)
         val answer = session.linkPost(cardId, now, look())
+        if (ask != postAsk()) return@LaunchedEffect
         post = answer
         if (answer != null) postOn = answer.on
+        postFor = ask
     }
 
-    /** The preview a press sends: the one now shown, while the switch is on. */
-    fun postShown(): String? = post?.id?.takeIf { postOn }
+    /**
+     * The preview a press sends: the one shown once it has caught up with the choices. A press can come before it does,
+     * such as right after a name is typed, and would otherwise make a link with no preview; one that never catches up
+     * holds the press no longer than Create link waits to send it.
+     */
+    suspend fun settledPost(): String? {
+        withTimeoutOrNull(PhoneContract.sharePreviewWaitMs) { snapshotFlow { postFor == postAsk() }.first { it } }
+        return post?.id?.takeIf { postFor == postAsk() }
+    }
 
     fun switchPosts(on: Boolean) {
         postOn = on
-        scope.launch { if (session.switchLinkPosts(on)) postSwitches += 1 else postOn = !on }
+        switching = true
+        scope.launch {
+            if (!session.switchLinkPosts(on)) postOn = !on
+            postSwitches += 1
+            switching = false
+        }
     }
 
     fun build(next: PhoneCardLinks.Choices?) {
@@ -223,12 +254,14 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     }
 
     fun create() {
-        val now = choices ?: return
+        if (choices == null) return
         busy = true
         refusal = null
         scope.launch {
             try {
-                when (val made = session.createLink(cardId, now, look(preview?.digest, postShown()))) {
+                val shown = settledPost()
+                val now = choices ?: return@launch
+                when (val made = session.createLink(cardId, now, look(preview?.digest, shown))) {
                     is PhoneCardLinks.Answer.Done -> {
                         link = made.value
                         dirty = false
@@ -241,13 +274,15 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     }
 
     fun update() {
-        val now = choices ?: return
+        if (choices == null) return
         val shared = link ?: return
         busy = true
         refusal = null
         scope.launch {
             try {
-                when (val sent = session.updateLink(shared.id, now, look(preview?.digest, postShown()))) {
+                val shown = settledPost()
+                val now = choices ?: return@launch
+                when (val sent = session.updateLink(shared.id, now, look(preview?.digest, shown))) {
                     is PhoneCardLinks.Answer.Done -> { link = sent.value; dirty = false }
                     is PhoneCardLinks.Answer.Refused -> {
                         refused(sent.refusal)
@@ -474,11 +509,13 @@ internal fun PostSection(post: PhoneCardLinks.Post, on: Boolean, owed: PhoneCard
                 Quiet(post.description)
             }
         }
-        Text(PhoneCardLinks.postWords(post, on), style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("share-posts-says"))
         if (owed != null) Text(
             if (owed == PhoneCardLinks.PostOwed.Add) PhoneMessages.`cardSharePostsAdd`() else PhoneMessages.`cardSharePostsRemove`(),
             style = PhoneFonts.subheadline, color = palette.text, modifier = Modifier.testTag("share-posts-owed"),
         )
+        PhoneCardLinks.postWords(post, on, owed)?.let {
+            Text(it, style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("share-posts-says"))
+        }
     }
 }
 

@@ -35,7 +35,7 @@ Las tarjetas que inician sesión, pagan, abren un secreto o piden tu consentimie
 ## Vista previa en publicaciones y chats {#preview-in-posts-and-chats}
 
 Cuando publicas un enlace, las apps muestran con él una imagen y un título.
-El panel para compartir muestra exactamente lo que mostrarán: tu nombre, si la tarjeta pide opinión o es para leer, y hasta cuándo está abierta, nunca una palabra de la tarjeta.
+El panel para compartir muestra exactamente lo que mostrarán: tu nombre, si la tarjeta pide opinión o es para leer, cuántas opciones tiene y hasta cuándo está abierta, nunca una palabra de la tarjeta.
 Quien vea el enlace los ve, las apps pueden conservarlos después de que el enlace termine, y nuestro servicio para compartir puede leerlos mientras responde a una solicitud del enlace.
 
 Desactiva **Vista previa en publicaciones y chats** para mostrar la misma imagen que cualquier otro enlace; el siguiente enlace empieza con tu última elección.

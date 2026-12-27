@@ -211,6 +211,12 @@ export type CardLinkResult = z.infer<typeof cardLinkResultSchema>;
 /** The picture a post or chat shows for a link, as the share service takes it. */
 export const LINK_PICTURE = { width: 1200, height: 630, maxBytes: 307_200 } as const;
 
+/**
+ * How long a link waits for its preview: a press of Create link or Update link for the picture of the choices it was
+ * pressed with, and Create link again for the service to take that picture, before the link goes on without it.
+ */
+export const LINK_PREVIEW_WAIT_MS = 3_000;
+
 /** Why a link would show Sealed, the picture every link shares: the person's switch, the card's scripts or a drawing that failed. */
 export const LINK_POST_SEALED = ["off", "scripts", "failed"] as const;
 
