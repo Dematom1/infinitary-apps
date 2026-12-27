@@ -118,6 +118,15 @@ describe("a link's own preview", () => {
     const pictures = join(import.meta.dirname, "../../main/linkPreview");
     expect(fitsPost(readFileSync(join(pictures, "sealed.jpg")))).toBe(true);
     expect(fitsPost(readFileSync(join(pictures, "eclipse-dark.jpg")))).toBe(false);
+    // The same picture with one side alone off by a pixel in its JPEG frame header: 2 bytes of height, then of width.
+    const right = readFileSync(join(pictures, "sealed.jpg"));
+    const sides = Buffer.from([0x02, 0x76, 0x04, 0xb0]);
+    const at = right.indexOf(sides);
+    for (const byte of [at + 1, at + 3]) {
+      const wrong = Buffer.from(right);
+      wrong[byte] = (wrong[byte] ?? 0) + 1;
+      expect(fitsPost(wrong)).toBe(false);
+    }
     expect(fitsPost(Buffer.from("not a picture"))).toBe(false);
   });
 });
