@@ -100,6 +100,18 @@ extension PhoneJourney {
         XCTAssertEqual(titles.count, 1, "The computer's link has no title: \(opened)")
         XCTAssertFalse(titles.contains { $0.contains("group") }, "Create link shared the hidden word: \(titles)")
         XCTAssertTrue(titles.allSatisfy { $0.contains("How often") }, "Create link shared another title: \(titles)")
+
+        // The name is the preview's title, so another name typed on the shared card alone lets Update link send it, while
+        // the field still holds the keyboard.
+        let update = app.buttons["share-update"]
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == false"), object: update, timeout: 20), .completed,
+                       "Update link has something to send right after Create link\n\(app.debugDescription)")
+        for _ in 0..<6 where !nameField.isHittable { scroll.swipeDown(velocity: .slow) }
+        focusForPhoneTyping(nameField, in: app)
+        nameField.typeText(" Lee")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: update, timeout: 20), .completed,
+                       "Update link stayed off after another name was typed\n\(app.debugDescription)")
+        nameField.typeText("\n")
         tapOnPhone(app.buttons["share-close"])
         XCTAssertTrue(create.waitForAbsence(timeout: 10), app.debugDescription)
 
@@ -150,7 +162,6 @@ extension PhoneJourney {
         openShare(menu)
         let end = app.buttons["share-end"]
         XCTAssertTrue(end.waitForPresence(timeout: 30), app.debugDescription)
-        let update = app.buttons["share-update"]
         hideWord("reads")
         turnPostsOff()
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: update, timeout: 20), .completed,

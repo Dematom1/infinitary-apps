@@ -164,7 +164,11 @@ struct PhoneShareSheet: View {
             PhoneNoteLine(PhoneMessages.cardShareNameLead())
             TextField(PhoneMessages.cardShareName(), text: $name)
                 .textFieldStyle(.roundedBorder).focused($nameFocused).submitLabel(.done)
-                .onChange(of: name) { _, typed in if typed.count > PhoneContract.shareName { name = String(typed.prefix(PhoneContract.shareName)) } }
+                .onChange(of: name) { _, typed in
+                    if typed.count > PhoneContract.shareName { name = String(typed.prefix(PhoneContract.shareName)) }
+                    // The computer's answer fills the field too, with the name the choices already hold.
+                    if link != nil, typed != choices?.name ?? "" { dirty = true }
+                }
                 .onSubmit { nameFocused = false }
                 .accessibilityLabel(PhoneMessages.cardShareName()).accessibilityIdentifier("share-name")
         }

@@ -322,7 +322,10 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
 
     val actions = ShareSheetActions(
         change = ::change,
-        name = { typed -> choices = choices?.copy(name = typed.take(PhoneContract.shareName).ifEmpty { null }) },
+        name = { typed ->
+            choices = choices?.copy(name = typed.take(PhoneContract.shareName).ifEmpty { null })
+            if (link != null) dirty = true
+        },
         nameDone = { build(choices) },
         // The selection the page last reported, or, where the page reported none, the selection the page holds now,
         // which it reports back as its own pick and the sheet then hides.

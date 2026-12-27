@@ -461,6 +461,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
                   const name = event.target.value;
                   const { name: _drop, ...rest } = choices;
                   setChoices(name ? { ...rest, name } : rest);
+                  if (link) setDirty(true);
                 }}
                 onBlur={() => build(choices)}
               />

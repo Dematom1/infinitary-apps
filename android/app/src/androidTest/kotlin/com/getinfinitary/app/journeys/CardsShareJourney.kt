@@ -104,6 +104,12 @@ class CardsShareJourney : CardBodyJourney() {
         val shared = created.getJSONArray("titles").getString(0)
         assertFalse("Create link shared the hidden word: $shared", shared.contains("group"))
         assertTrue("Create link shared another title: $shared", shared.contains("How often"))
+        // The name is the preview's title, so another name typed on the shared card alone lets Update link send it.
+        inSheet("share-sheet", By.res("share-update").enabled(false), "Update link with nothing to send right after Create link")
+        typeIn("share-name", "the name people see")
+        field("share-name").text = "Sam Lee"
+        putKeyboardDown("share-name", "the name people see")
+        inSheet("share-sheet", By.res("share-update").enabled(true), "Update link once another name was typed")
         inSheet("share-sheet", By.res("share-close"), "Close").tapWhenStill()
         waitForGone(By.res("share-sheet"))
 
