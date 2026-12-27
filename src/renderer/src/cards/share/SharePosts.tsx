@@ -58,8 +58,8 @@ export function useSharePosts(
   const latest = useRef({ choices, digest: facts.digest, wanted });
   latest.current = { choices, digest: facts.digest, wanted };
   /** What the picture shown was asked for; undefined before the first answer and while the switch is being saved. */
-  const answered = useRef<string>();
-  const id = useRef<string>();
+  const answered = useRef<string | undefined>(undefined);
+  const id = useRef<string | undefined>(undefined);
   const waiting = useRef<(() => void)[]>([]);
   useEffect(() => {
     const at = ++asked.current;
