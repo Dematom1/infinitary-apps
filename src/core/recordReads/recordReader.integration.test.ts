@@ -344,7 +344,7 @@ describe("finding A: the actual background record reader", () => {
         vi.spyOn(UsageStore.prototype, "tasks"),
         vi.spyOn(UsageStore.prototype, "taskCosts"),
         vi.spyOn(UsageStore.prototype, "wrappedLedger"),
-        vi.spyOn(UsageStore.prototype, "finishedAt"),
+        vi.spyOn(UsageStore.prototype, "finishedPage"),
       ];
       let parentTurns = 0;
       let progress: ReturnType<typeof setImmediate> | undefined;
