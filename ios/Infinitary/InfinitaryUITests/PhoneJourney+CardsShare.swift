@@ -212,7 +212,7 @@ extension PhoneJourney {
         for _ in 0..<6 where !toggle.isHittable { scroll.swipeUp(velocity: .slow) }
         // The row's words take no touch; the switch itself sits at its trailing end.
         let knob = toggle.switches.firstMatch
-        tapOnPhone(knob.exists ? knob : toggle)
+        toggleOnPhone(knob.exists ? knob : toggle)
         XCTAssertTrue(app.staticTexts["share-posts-owed"].waitForPresence(timeout: 20),
                       "The sheet does not say Update link takes the preview away\n\(app.debugDescription)")
         XCTAssertFalse(app.staticTexts["share-posts-says"].exists,
