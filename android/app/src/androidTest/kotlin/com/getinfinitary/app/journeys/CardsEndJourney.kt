@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
@@ -28,6 +29,10 @@ class CardsEndJourney : CardLayoutJourney() {
         join()
         cardTitle(JOIN_NOTE)
         val title = home("card-end").getString("title")
+        // "1 new" beside the pager leaves the smallest screens no room for the message box on its row, and there the bars
+        // stay while a card is read (BOX_LEAST in HomeChrome.kt). A look at the neighbour clears it.
+        showCard(NEIGHBOUR)
+        if (!device.wait(Until.gone(By.res("card-new")), REACH_MS)) fail("The neighbour still counts as new once shown\n${dump()}")
         showCard(title)
         val card = listed(title)
         waitForBody(card)
@@ -131,6 +136,9 @@ class CardsEndJourney : CardLayoutJourney() {
 
         /** In dp, further out than the 90 or so over which the row rides back in. */
         const val NEAR_END = 150f
+
+        /** The home's `card-end-short` note, raised beside it. */
+        const val NEIGHBOUR = "The tide table is up to date"
 
         /** Opens the last paragraph of the home's `card-end` note. */
         const val LAST_LINE = "The next survey leaves"
