@@ -99,6 +99,13 @@ struct PhoneChromeTests {
             chrome.scrolled(read(offset))
         }
         #expect(chrome.hidden, "the spring back showed the chrome under the coast")
+        // A second swipe before the words rest pulls them further out, and its spring back runs faster than a flick up.
+        let second: [(past: Double, speed: Double)] = [(188.67, 419), (188.34, -40), (183, -320), (174, -539), (163, -663),
+                                                       (150.67, -738), (138, -759), (125.34, -763)]
+        for (past, speed) in second {
+            chrome.scrolled(.init(offset: 1767.33 + past, travel: 1767.33, overflow: 1821.33, zone: 90, speed: speed, lift: 54))
+        }
+        #expect(chrome.hidden, "the second swipe's spring back read as a flick up")
         chrome.rested()
         #expect(!chrome.hidden, "the chrome stayed aside at rest at the end")
     }
