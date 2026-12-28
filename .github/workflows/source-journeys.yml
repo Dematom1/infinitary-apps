@@ -19,9 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"name": "journey, all changes a", "ref": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "what": "journey", "place": ""}, {"name": "journey, all changes b", "ref": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "what": "journey", "place": ""}, {"name": "journey, main's reading place a", "ref": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "what": "journey", "place": "5b566f66fbe828d16b479db6ffff3478a766a79e"}, {"name": "journey, main's reading place b", "ref": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "what": "journey", "place": "5b566f66fbe828d16b479db6ffff3478a766a79e"}, {"name": "card loop, main", "ref": "5b566f66fbe828d16b479db6ffff3478a766a79e", "what": "loop", "place": ""}, {"name": "card loop, all changes", "ref": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "what": "loop", "place": ""}]
+        include: [{"name": "main then all changes a", "first": "5b566f66fbe828d16b479db6ffff3478a766a79e", "second": "5108ea1e865dd108fe693ca2ba55a067ac4b536e"}, {"name": "main then all changes b", "first": "5b566f66fbe828d16b479db6ffff3478a766a79e", "second": "5108ea1e865dd108fe693ca2ba55a067ac4b536e"}, {"name": "all changes then main a", "first": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "second": "5b566f66fbe828d16b479db6ffff3478a766a79e"}, {"name": "all changes then main b", "first": "5108ea1e865dd108fe693ca2ba55a067ac4b536e", "second": "5b566f66fbe828d16b479db6ffff3478a766a79e"}]
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: Application Support/firstmate
@@ -92,7 +92,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         env: &source-desktop-checkout-env
           TOKEN: ${{ github.token }}
-          SOURCE_REF: ${{ matrix.ref }}
+          SOURCE_REF: ${{ matrix.first }}
           BASE_REF: ${{ '' }}
           CHECKOUT_PATH: Application Support/firstmate
         run: &source-desktop-checkout |
@@ -240,165 +240,35 @@ jobs:
         with:
           working-directory: Application Support/firstmate
       - run: pnpm build
-      - if: matrix.place != ''
+      - name: Time the freeze journey at the first version
+        timeout-minutes: 15
         run: |
-          git fetch --depth=1 origin ${{ matrix.place }}
-          git show ${{ matrix.place }}:"$(git rev-parse --show-prefix)src/renderer/src/cards/cardReadingPlace.ts" > src/renderer/src/cards/cardReadingPlace.ts
-          git diff --stat
-          pnpm build
-      - name: Read the place after a revision on a busy computer
-        timeout-minutes: 25
-        run: |
-          mkdir -p zz
-          cat > zz/patch.py <<'PATCH'
-          import sys
-          p='tests/e2e/integration-joined-asks.spec.ts'
-          s=open(p).read()
-          def once(a,b):
-              global s
-              assert s.count(a)==1,(s.count(a),a)
-              s=s.replace(a,b)
-          once('import { readFileSync, writeFileSync } from "node:fs";','import { appendFileSync, readFileSync, writeFileSync } from "node:fs";')
-          once('  const place = await readRow(8);\n','''  const place = await readRow(8);
-            await page.evaluate(() => {
-              const w = window as unknown as { zz: string[] };
-              w.zz = [];
-              const body = () =>
-                document.querySelector<HTMLElement>('[data-card-layer] [data-stage-entry="shown"] [data-card-body]');
-              const note = (why: string) => {
-                const b = body();
-                w.zz.push(
-                  `${Math.round(performance.now())} ${why} top=${b?.scrollTop} room=${b ? b.scrollHeight - b.clientHeight : "none"} frame=${b?.querySelector("iframe")?.style.height}`,
-                );
-              };
-              window.addEventListener("message", (event) => {
-                const said = event.data as { type?: string; height?: number; width?: number; initialized?: boolean };
-                if (said?.type === "resize") note(`says ${said.height} width ${said.width} initialized ${said.initialized}`);
-              });
-              document.addEventListener("scroll", () => note("scroll"), true);
-              let last = "";
-              const tick = () => {
-                const b = body();
-                const now = `${b?.scrollTop}/${b?.scrollHeight}/${b?.clientHeight}`;
-                if (now !== last) note("frame");
-                last = now;
-                requestAnimationFrame(tick);
-              };
-              tick();
-            });
-          ''')
-          once('    await expect.poll(async () => Math.abs((await readRow(9)) - place)).toBeLessThanOrEqual(1);\n','''    await new Promise((resolve) => setTimeout(resolve, 1500));
-              const off = (await readRow(9)) - place;
-              const log = await page.evaluate(() => (window as unknown as { zz: string[] }).zz);
-              appendFileSync(process.env.ZZ_OUT as string, `${JSON.stringify({ off, log })}\\n`);
-              return;
-          ''')
-          once('  const title = integrationApprovalsTitle(9, CLUB_DESK_NAME);\n  if (EVIDENCE) {','  if (process.env.ZZ_OUT) return;\n  const title = integrationApprovalsTitle(9, CLUB_DESK_NAME);\n  if (EVIDENCE) {')
-          open(p,'w').write(s)
-          PATCH
-          cat > zz/sum.py <<'SUM'
-          import json,sys,os
-          p=sys.argv[1]
-          if not os.path.exists(p): print("no readings"); sys.exit()
-          r=[json.loads(l) for l in open(p)]
-          lost=[x for x in r if abs(x["off"])>100]; moved=[x for x in r if 1<abs(x["off"])<=100]
-          print(f"ZZ rounds {len(r)} back at top {len(lost)} moved a little {len(moved)} offs {sorted(set(round(x['off']) for x in r))}")
-          for x in (lost[:3] or r[:1]):
-              print("---- off",x["off"]); print("\n".join(x["log"][:60]))
-          SUM
-          export ZZ_OUT="$PWD/zz/places.jsonl"
-          for i in 1 2 3 4 5 6; do (while :; do :; done) & done
-          if [ "$WHAT" = journey ]; then
-            python3 zz/patch.py
-            scripts/on-screen.sh pnpm exec playwright test tests/e2e/integration-joined-asks.spec.ts --no-deps --project=desktop --retries 0 --repeat-each 14 -g "nine calls wait on one card" 2>&1 | tail -60 || true
-            python3 zz/sum.py "$ZZ_OUT"
-          else
-            cp tests/helpers/browserHomes/card-changes-chrome.ts tests/helpers/browserHomes/zz-revised.ts
-            cat > tests/browser/zz-revised.test.tsx <<'LOOP'
-          import { expect, test } from "vitest";
-          import { fakeBridge } from "./bridge";
-          import { seededHome, subscribed } from "./freshHome";
-          import { answerStack, inShown } from "./stack";
-          import { openSize, openWindow } from "./window";
-
-          const ROWS = Number(import.meta.env.VITE_ZZ_ROWS ?? 9);
-          const ROUNDS = Number(import.meta.env.VITE_ZZ_ROUNDS ?? 60);
-          const letter = (name: string) =>
-            `<h3>${name}</h3><p>Hello ${name}, the summer party moved from Friday to Saturday, 14 June, because the hall is being painted. It starts at six in the evening in the garden behind the club, and the kitchen serves until nine.</p><table>${Array.from({ length: 12 }, (_, i) => `<tr><td>field ${i}</td><td>Please write back by Monday if you can no longer come, so we can offer your seat to someone else.</td></tr>`).join("")}</table><p>The club office</p>`;
-          const body = (n: number, tag: string) =>
-            `<h2>What waits</h2><p>${tag}</p>${Array.from({ length: n }, (_, i) => letter(`Guest ${i + 1}`)).join("")}`;
-
-          test("revisions keep the reading place", async () => {
-            const home = subscribed(
-              await seededHome({
-                first: { title: "Club desk", body: body(ROWS, "first") },
-                captain: "Go on.",
-                revisions: [{ write: { title: "Club desk", body: body(ROWS, "second") }, reply: "Done." }],
-              }),
-            );
-            const bridge = fakeBridge(home);
-            answerStack(bridge, home);
-            bridge.answer("inf:cards:seen-update", { ok: true });
-            await openSize();
-            await openWindow(bridge);
-            await expect.poll(() => inShown("[data-card-body]").scrollHeight).toBeGreaterThan(1500);
-            type Heard = { type?: string; height?: number; initialized?: boolean; width?: number };
-            let heard: Heard[] = [];
-            window.addEventListener("message", (event) => {
-              const data = event.data as Heard;
-              if (data?.type === "resize") heard.push(data);
-            });
-            const cards = home["inf:cards:list"] as unknown as { body: string }[];
-            const out: string[] = [];
-            let lost = 0;
-            let early = 0;
-            for (let round = 0; round < ROUNDS; round++) {
-              const scroller = inShown("[data-card-body]");
-              scroller.dispatchEvent(new WheelEvent("wheel"));
-              scroller.scrollTop = 420;
-              for (let i = 0; i < 4; i++) await new Promise((d) => requestAnimationFrame(d));
-              const before = scroller.scrollTop;
-              heard = [];
-              let least = Number.POSITIVE_INFINITY;
-              const watch = new ResizeObserver(() => {
-                least = Math.min(least, inShown("[data-card-body]").scrollHeight);
-              });
-              const frame = inShown("iframe");
-              watch.observe(frame);
-              bridge.push(
-                "inf:cards",
-                cards.map((card) => ({ ...card, body: body(ROWS, `round ${round}`) })) as never,
-              );
-              await expect.poll(() => heard.some((h) => h.initialized)).toBe(true);
-              for (let i = 0; i < 6; i++) await new Promise((d) => requestAnimationFrame(d));
-              watch.disconnect();
-              const after = inShown("[data-card-body]").scrollTop;
-              const final = heard.at(-1)?.height ?? 0;
-              const short = heard.filter((h) => !h.initialized && (h.height ?? 0) < final - 5);
-              if (short.length) early++;
-              if (Math.abs(after - before) > 1) lost++;
-              if (short.length || Math.abs(after - before) > 1 || round < 2)
-                out.push(
-                  `round ${round}: place ${before} -> ${after}; least scrollHeight ${least}; heights ${heard.map((h) => `${Math.round(h.height ?? -1)}${h.initialized ? "" : "?"}${h.width === 0 ? "w0" : ""}`).join(" ")}`,
-                );
-            }
-            expect(`ZZ rows ${ROWS} rounds ${ROUNDS}, early short heights ${early}, places lost ${lost}\n${out.slice(0, 40).join("\n")}`).toBe("");
-            expect(lost).toBe(0);
-          }, 600_000);
-          LOOP
-            for rows in 9 60; do
-              VITE_ZZ_ROWS=$rows VITE_ZZ_ROUNDS=150 pnpm test tests/browser/zz-revised.test.tsx > zz/loop-$rows.txt 2>&1 || true
-              grep -E "ZZ rows|round [0-9]|Error:" zz/loop-$rows.txt | cut -c1-300 | head -50
-            done
-          fi
+          lscpu | grep -E "Model name|^CPU\(s\)|MHz|L3" || true
+          free -m | head -2
+          run_it() {
+            echo "FREEZE at $(git rev-parse --short=11 HEAD), load $(cut -d' ' -f1-3 /proc/loadavg)"
+            scripts/on-screen.sh pnpm exec playwright test tests/e2e/main-thread-freeze.spec.ts --no-deps --project=desktop --retries 0 > "$RUNNER_TEMP/freeze-$1.txt" 2>&1 && echo "FREEZE $1 passed" || echo "FREEZE $1 failed"
+            grep -E "freeze journey\]|Test timeout|Error:|passed \(|failed|ms of processor" "$RUNNER_TEMP/freeze-$1.txt" | cut -c1-420 | head -40
+          }
+          run_it first
         env:
-          WHAT: ${{ matrix.what }}
           SCREEN: 2560x1600x24
           INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: places-${{ strategy.job-index }}
-          path: Application Support/firstmate/zz/
-          if-no-files-found: ignore
-          retention-days: 3
+      - name: Build the second version
+        run: |
+          git fetch --depth=1 origin ${{ matrix.second }}
+          git checkout -f ${{ matrix.second }}
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Time the freeze journey at the second version
+        timeout-minutes: 15
+        run: |
+          run_it() {
+            echo "FREEZE at $(git rev-parse --short=11 HEAD), load $(cut -d' ' -f1-3 /proc/loadavg)"
+            scripts/on-screen.sh pnpm exec playwright test tests/e2e/main-thread-freeze.spec.ts --no-deps --project=desktop --retries 0 > "$RUNNER_TEMP/freeze-$1.txt" 2>&1 && echo "FREEZE $1 passed" || echo "FREEZE $1 failed"
+            grep -E "freeze journey\]|Test timeout|Error:|passed \(|failed|ms of processor" "$RUNNER_TEMP/freeze-$1.txt" | cut -c1-420 | head -40
+          }
+          run_it second
+        env:
+          SCREEN: 2560x1600x24
+          INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
