@@ -1177,15 +1177,16 @@ internal fun CardPage(
     fun Choices(back: Boolean) {
         val question = discard
         val carefulAsk = careful
+        val face = if (back) null else CardFacePlace(scroll, placedIn)
         val carefulWords = carefulAsk?.let { PhoneTheirs.carefulQuestion(card.value, it) }
         if (question != null && back == showsBack && shown && !card.isPast) {
-            DiscardQuestion(enabled && draw.ready && !carry.holds) { confirm ->
+            DiscardQuestion(enabled && draw.ready && !carry.holds, face) { confirm ->
                 discard = null
                 if (confirm) prepareChoice(question)?.let(::pressNow)
             }
         } else if (carefulAsk != null && carefulWords != null && back == showsBack && shown && !card.isPast) {
             ConfirmQuestion(carefulWords, PhoneMessages.`cardCarefulConfirmYes`(), danger = false, tag = "card-careful",
-                enabled = enabled && draw.ready && !carry.holds) { confirm ->
+                enabled = enabled && draw.ready && !carry.holds, face = face) { confirm ->
                 careful = null
                 if (confirm) prepareChoice(carefulAsk)?.let(::pressNow)
             }
@@ -1551,25 +1552,26 @@ private class CardSidesFocus {
 }
 
 @Composable
-private fun DiscardQuestion(enabled: Boolean, answer: (Boolean) -> Unit) =
+private fun DiscardQuestion(enabled: Boolean, face: CardFacePlace?, answer: (Boolean) -> Unit) =
     ConfirmQuestion(PhoneMessages.`cardMergeDiscardConfirm`(), PhoneMessages.`cardMergeDiscard`(), danger = true,
-        tag = "card-discard", enabled = enabled, answer = answer)
+        tag = "card-discard", enabled = enabled, face = face, answer = answer)
 
 /**
  * A choice that asks first, in place of the foot's choices: its question, then Cancel, focused, and the choice itself.
  * It stands taller than the choices it replaces, so it scrolls into view as it opens, its buttons last: they win a card
- * too short for both.
+ * too short for both. On the card's face (`face`) they then stay in view as the card changes round them (`keepsInView`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConfirmQuestion(words: String, yes: String, danger: Boolean, tag: String, enabled: Boolean, answer: (Boolean) -> Unit) {
+private fun ConfirmQuestion(words: String, yes: String, danger: Boolean, tag: String, enabled: Boolean, face: CardFacePlace?, answer: (Boolean) -> Unit) {
     val cancel = remember { FocusRequester() }
     val whole = remember { BringIntoViewRequester() }
     val buttons = remember { BringIntoViewRequester() }
+    var buttonsAt by remember { mutableStateOf<Rect?>(null) }
     val chrome = LocalHomeChrome.current
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(whole).padding(horizontal = PhoneTheme.space3, vertical = PhoneTheme.space2)) {
         Text(words, color = LocalPalette.current.secondary)
-        FlowRow(Modifier.fillMaxWidth().bringIntoViewRequester(buttons), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2, Alignment.End)) {
+        FlowRow(Modifier.fillMaxWidth().bringIntoViewRequester(buttons).onGloballyPositioned { placed -> face?.of(placed)?.let { buttonsAt = it } }, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2, Alignment.End)) {
             Box(Modifier.focusRequester(cancel)) {
                 PhoneButton(PhoneMessages.`recordDropCancel`(), tag = "$tag-cancel") { answer(false) }
             }
@@ -1588,5 +1590,6 @@ private fun ConfirmQuestion(words: String, yes: String, danger: Boolean, tag: St
         repeat(2) { withFrameNanos {} }
         whole.bringIntoView()
         buttons.bringIntoView()
+        if (face != null) buttons.keepsInView(face) { buttonsAt }
     }
 }

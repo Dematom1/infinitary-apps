@@ -10,3 +10,7 @@ Swipe to decide drops a held choice when its card changed (`docs/android.md`, "S
 
 The computer rewriting the card's checks line under the same offer changes none of them, so the held choice still goes.
 The same value closes the swipe menu and the question before Discard or Review carefully, and returns a card still flying off.
+
+The open question's buttons stay in view on the card's face while the card changes round it (`keepsInView`).
+A second card arriving gives the row its pager, whose 48 dp come off the card.
+A scroll that takes the buttons away lets them go.

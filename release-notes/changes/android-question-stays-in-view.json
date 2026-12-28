@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "android-question-stays-in-view",
+      "kind": "fix",
+      "area": "cards",
+      "title": "An open question on an Android card stays in view",
+      "body": "On a small Android phone, the buttons of a question you had open on a card, such as the one before Discard, could slide below the screen when the card's checks line updated or another card arrived. They now stay in view, and a merge card no longer jumps back to its top when its checks line updates.",
+      "noPicture": "The card looks the same as before; what changed is that it no longer moves away.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

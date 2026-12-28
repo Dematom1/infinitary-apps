@@ -4,8 +4,10 @@ import android.app.Application
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -14,8 +16,10 @@ import androidx.webkit.WebMessageCompat
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.StandInComputer.Companion.json
+import com.getinfinitary.kit.list
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,9 +27,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 
 /**
- * The question before Discard stays where the person reads it as the computer rewrites the card's checks line. The bug:
- * the rewrite took the line away until its new page drew, so the shorter card fell back to its top and the question's
- * buttons ended below a small phone's screen (CardsSwipeJourney's Discard steps, on the 320 by 640 dp emulator).
+ * The question before Discard stays in view on a small phone as the card changes round it. The bugs, both met by
+ * CardsSwipeJourney's Discard steps on the 320 by 640 dp emulator: a rewritten checks line took the line away until its
+ * new page drew, so the shorter card fell back to its top; and a second card gave the row its pager, whose room came off
+ * the card, so the question's buttons ended below the screen.
  *
  * Data: `MergeCardFixture`'s card, its status line in the words the computer writes, and the heights that emulator drew.
  */
@@ -34,7 +39,7 @@ import org.robolectric.shadow.api.Shadow
     application = Application::class, sdk = [35], qualifiers = "w320dp-h640dp-mdpi", instrumentedPackages = ["androidx.webkit"],
     shadows = [StandInWebView::class, StandInMessages::class, StandInFeatures::class],
 )
-class CardStatusLineRewrittenTest : PhoneScreenFixture() {
+class CardQuestionStaysInViewTest : PhoneScreenFixture() {
     private val window get() = (compose as AndroidComposeTestRule<*, *>).activity.window.decorView
     private var asked = 0
 
@@ -67,19 +72,51 @@ class CardStatusLineRewrittenTest : PhoneScreenFixture() {
         return pages().single { it !in before }
     }
 
-    @Test fun theDiscardQuestionStaysPutAsTheChecksLineIsRewritten() {
-        val computer = StandInComputer()
+    private fun showsTheCard(computer: StandInComputer): Pair<CardBody, CardBody> {
         inReach(computer, cards = json(listOf(card(minutes = 5))), decoding = Dispatchers.Main)
         val body = pageAfter(emptyList())
         body.says("type" to "mounted", "facts" to line(5))
         body.says("type" to "drawn", "height" to 68)
         val strip = pageAfter(listOf(body))
         strip.says("type" to "drawn", "height" to 79)
+        return body to strip
+    }
 
+    /** Presses Discard, and answers with the question's Cancel, wholly in view. */
+    private fun opensTheQuestion(): SemanticsNodeInteraction {
         compose.onNodeWithTag("card-action-discard").performScrollTo().performClick()
         compose.waitForIdle()
-        val cancel = compose.onNodeWithTag("card-discard-cancel")
-        cancel.assertIsDisplayed()
+        return compose.onNodeWithTag("card-discard-cancel").also(::whollyInView)
+    }
+
+    /** Where the question's card shows its content; a card beside it has a scroller of its own. */
+    private fun shownCard() =
+        compose.onNode(hasTestTag("card-scroll") and hasAnyAncestor(hasTestTag("card-${MergeCardFixture.CARD_ID}"))).getUnclippedBoundsInRoot()
+
+    private fun whollyInView(cancel: SemanticsNodeInteraction) {
+        val button = cancel.getUnclippedBoundsInRoot()
+        val card = shownCard()
+        assertTrue("Cancel at $button is in view in the card at $card", button.top >= card.top && button.bottom <= card.bottom)
+    }
+
+    @Test fun theDiscardQuestionStaysInViewAsAnotherCardArrives() {
+        val computer = StandInComputer()
+        showsTheCard(computer)
+        val cancel = opensTheQuestion()
+        val before = shownCard()
+
+        val arrival = StandInComputer.home.list[1]
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 5), arrival)))
+        until { showing("card-pager-count") }
+        compose.waitForIdle()
+        assertTrue("The pager took its room from the card", shownCard().bottom < before.bottom)
+        whollyInView(cancel)
+    }
+
+    @Test fun theDiscardQuestionStaysPutAsTheChecksLineIsRewritten() {
+        val computer = StandInComputer()
+        val (body, strip) = showsTheCard(computer)
+        val cancel = opensTheQuestion()
         val place = cancel.getUnclippedBoundsInRoot()
         fun stays(moment: String) = assertEquals("Cancel's place $moment", place, cancel.getUnclippedBoundsInRoot())
 
@@ -92,6 +129,5 @@ class CardStatusLineRewrittenTest : PhoneScreenFixture() {
         rewritten.says("type" to "drawn", "height" to 68)
         line.says("type" to "drawn", "height" to 79)
         stays("once the new line drew")
-        cancel.assertIsDisplayed()
     }
 }
