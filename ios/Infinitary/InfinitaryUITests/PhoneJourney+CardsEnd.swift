@@ -50,6 +50,13 @@ extension PhoneJourney {
             waitForSteadyTarget(scroll)
             return tabs.exists
         }
+        var away = false
+        // Near the card's top the bars stand until the words have moved further than the bar's own room, so bars that
+        // never left count only near the end.
+        let returned = { () -> Bool in
+            guard barsBack() else { away = true; return false }
+            return away || left() < 150
+        }
         /// What a rest with the bars back must hold.
         let standsWhole = { (gesture: String) in
             if abs(left()) > 2 { say("\(gesture) brought the bars back \(left()) points short of the end") }
@@ -67,7 +74,7 @@ extension PhoneJourney {
             dragInCardMargin(scroll, from: scroll.frame.minY + scroll.frame.height * 0.8,
                              by: near ? -34 : -min(left() - 110, scroll.frame.height * 0.6),
                              speed: near ? phoneNoGlideSpeed : left() > 700 ? 300 : 60)
-            ended = barsBack()
+            ended = returned()
             if !ended && left() < 75 { say("a slow drag rested \(left()) points short of the end with the bars away") }
         }
         if ended { standsWhole("a slow drag") } else { say("slow drags never brought the bars back") }
@@ -79,10 +86,11 @@ extension PhoneJourney {
         // The bars come back only at the end, so the first swipe after which they stand is the one that ran into it: a
         // touch after that one would put the words right and hide a slip.
         ended = false
+        away = false
         for _ in 0..<10 where !ended {
             start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -scroll.frame.height * 0.6)),
                         withVelocity: XCUIGestureVelocity(rawValue: 3500), thenHoldForDuration: 0)
-            ended = barsBack()
+            ended = returned()
         }
         if ended { standsWhole("a fast swipe") } else { say("fast swipes never brought the bars back") }
         picture("card-end \(step), fast")

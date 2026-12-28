@@ -69,6 +69,16 @@ class CardsEndJourney : CardLayoutJourney() {
         if (!barBack()) return listOf("$step: the top bar never came back at the end\n${dump()}")
         val end = restingLine() ?: return listOf("$step: the last line is out of sight at the end\n${dump()}")
         fun left(line: Int?) = line?.let { (it - end) / density }
+        var away = false
+        /**
+         * Whether the gesture brought the bars back. Near the card's top they stand until the words have moved further than
+         * the bar's own room, and a swipe after an overscroll can be spent releasing its stretch, so bars that never left
+         * count only with the last line in sight.
+         */
+        fun returned(): Boolean {
+            if (!barBack()) { away = true; return false }
+            return away || lastLine() != null
+        }
         /** What a rest with the bars back must hold. */
         fun standsWhole(gesture: String) {
             val left = left(restingLine())
@@ -88,7 +98,7 @@ class CardsEndJourney : CardLayoutJourney() {
             val travel = if (lastLine() == null) area.height() / 4 else dp(34f).toInt()
             val from = area.centerY() + travel / 2
             device.swipe(arrayOf(Point(x, from), Point(x, from - travel), Point(x, from - travel)), 40)
-            ended = barBack()
+            ended = returned()
             if (ended) break
             val left = left(lastLine())
             if (left != null && left < 65f) say("a slow drag rested $left dp short of the end with the bars away")
@@ -100,9 +110,10 @@ class CardsEndJourney : CardLayoutJourney() {
         // The bars come back only at the end, so the first swipe after which they stand is the one that ran into it: a touch
         // after that one would put the words right and hide a slip.
         ended = false
+        away = false
         for (attempt in 0 until 12) {
             device.swipe(x, area.top + area.height() * 4 / 5, x, area.top + area.height() / 5, FAST_STEPS)
-            ended = barBack()
+            ended = returned()
             if (ended) break
         }
         if (ended) standsWhole("a fast swipe") else say("fast swipes never brought the bars back")
