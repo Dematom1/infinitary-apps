@@ -4,12 +4,12 @@
  */
 import type { BatchChecksReading, BatchHold } from "@shared/batches";
 import { redChecks } from "@shared/checkNames";
-import { type CheckItem, isRedCheckState, queuedSince, waitsInQueue } from "@shared/checkSnapshot";
-import type { ForgeChecks } from "../forge";
+import { isRedCheckState, queuedSince, waitsInQueue } from "@shared/checkSnapshot";
+import type { ForgeCheck, ForgeChecks } from "../forge";
 import { failedOnItsOwn, notRun, skipped } from "./noChecks";
 
 /** The red checks of a reading, each name once, in the reading's order. */
-export function redNames(items: readonly CheckItem[]): string[] {
+export function redNames(items: readonly ForgeCheck[]): string[] {
   return [...new Set(items.filter((item) => isRedCheckState(item.state)).map((item) => item.name))];
 }
 
@@ -18,7 +18,7 @@ export function redNames(items: readonly CheckItem[]): string[] {
  * row that sums up a whole run ends after the job that failed it, so it counts only where no job
  * failed.
  */
-function failedEnds(items: readonly CheckItem[]): Map<string, number> | undefined {
+function failedEnds(items: readonly ForgeCheck[]): Map<string, number> | undefined {
   const failed = items.filter(failedOnItsOwn);
   const jobs = failed.filter((item) => item.summary !== true);
   const ends = new Map<string, number>();
@@ -30,7 +30,7 @@ function failedEnds(items: readonly CheckItem[]): Map<string, number> | undefine
 }
 
 /** The check that failed before every other: a lone one, or the only one with the earliest end. */
-function firstFailed(items: readonly CheckItem[]): string | undefined {
+function firstFailed(items: readonly ForgeCheck[]): string | undefined {
   const failed = items.filter(failedOnItsOwn);
   const jobs = failed.filter((item) => item.summary !== true);
   const names = new Set((jobs.length ? jobs : failed).map((item) => item.name));
@@ -45,7 +45,7 @@ function firstFailed(items: readonly CheckItem[]): string | undefined {
  * order they ended where the host says so.
  */
 export function heldChecks(
-  items: readonly CheckItem[],
+  items: readonly ForgeCheck[],
   checks: ForgeChecks,
 ): Pick<BatchHold, "checks" | "notRun" | "skipped" | "firstFailed"> {
   const red = redNames(items);
@@ -74,7 +74,7 @@ export function heldChecks(
 export function checksReading(
   head: string,
   at: number,
-  items: readonly CheckItem[],
+  items: readonly ForgeCheck[],
   checks: ForgeChecks,
 ): BatchChecksReading {
   const { failed, cancelled, unknown } = redChecks(redNames(items), notRun(checks));

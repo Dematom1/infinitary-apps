@@ -1,5 +1,5 @@
-import { type CheckItem, checksThatRan, isRedCheckState } from "@shared/checkSnapshot";
-import type { ForgeChecks } from "../forge";
+import { checksThatRan, isRedCheckState } from "@shared/checkSnapshot";
+import type { ForgeCheck, ForgeChecks } from "../forge";
 
 /**
  * How long after the app pushed a batch's version, or the host confirmed its pull request,
@@ -43,7 +43,7 @@ export function noneStartedOn(
 }
 
 /** A finished check that failed, never one that was cancelled before it finished. */
-export function failedOnItsOwn(item: CheckItem): boolean {
+export function failedOnItsOwn(item: ForgeCheck): boolean {
   return isRedCheckState(item.state) && item.state !== "cancelled";
 }
 
@@ -60,7 +60,7 @@ export function failedOnItsOwn(item: CheckItem): boolean {
 export function notRun(checks: ForgeChecks): string[] | undefined {
   if (checks.complete === false || checks.problem || checks.notStarted) return undefined;
   const failed = new Set(checks.items.filter(failedOnItsOwn).map((item) => item.name));
-  const unfinished = (item: CheckItem) =>
+  const unfinished = (item: ForgeCheck) =>
     item.state === "cancelled" ||
     (item.summary !== true &&
       (item.state === "skipped" ||

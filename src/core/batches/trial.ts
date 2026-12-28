@@ -5,10 +5,10 @@ import {
   type OpenBatch,
   repairTrialOf,
 } from "@shared/batches";
-import { type CheckItem, checkSnapshotSummary, isRedCheckState } from "@shared/checkSnapshot";
+import { checkSnapshotSummary, isRedCheckState } from "@shared/checkSnapshot";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
-import type { Forge, ForgeChange, ForgeChecks, ForgePull } from "../forge";
+import type { Forge, ForgeChange, ForgeCheck, ForgeChecks, ForgePull } from "../forge";
 import { awaitingWorkflows } from "../forge/awaitedWorkflows";
 import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
@@ -53,7 +53,7 @@ export type TrialOwner = {
   recombine: (repo: RepoView, record: BatchRecord, join: "none" | "fixes") => Promise<BatchRecord>;
   follow: (repo: RepoView, record: BatchRecord) => Promise<BatchRecord>;
   pushedHead: (forge: Forge, branch: string) => Promise<string | undefined>;
-  read: (repoId: string, head: string, items: readonly CheckItem[], checks: ForgeChecks) => void;
+  read: (repoId: string, head: string, items: readonly ForgeCheck[], checks: ForgeChecks) => void;
   label: (repo: RepoView, open: OpenBatch) => string;
   atBatchAddress: (repo: RepoView, open: OpenBatch) => boolean;
   stillAt: (repo: RepoView) => boolean;

@@ -26,6 +26,7 @@ import {
   controlsOf,
   clock,
   crewHolds,
+  type HoldState,
   holdOf,
   leftOutWhy,
   namesRepair,

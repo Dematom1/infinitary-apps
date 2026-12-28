@@ -20,7 +20,6 @@ import {
   SQUASH_ONLY_WORDS,
 } from "@shared/batches";
 import {
-  type CheckItem,
   checkSnapshotSummary,
   checksThatRan,
   isRedCheckState,
@@ -31,6 +30,8 @@ import { resolvedWorkBranch } from "@shared/workingBranch";
 import {
   type Forge,
   type ForgeChange,
+  type ForgeCheck,
+  type ForgeChecks,
   ForgeError,
   type ForgePull,
   type ForgeReadiness,
@@ -490,7 +491,7 @@ export class Batches {
   private read(
     repoId: string,
     head: string,
-    items: readonly CheckItem[],
+    items: readonly ForgeCheck[],
     checks: ForgeChecks,
   ): void {
     const reading = checksReading(head, this.options.now(), items, checks);
