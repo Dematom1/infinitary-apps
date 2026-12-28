@@ -227,7 +227,9 @@ test("a fold's caret points at its label while closed and down while open, in ei
   const before = page.getAttribute("dir");
   /** Where the caret's tip sits from the middle of its ends, in the page's own axes. */
   const pointing = (host: HTMLElement) => {
-    const path = fold(host, "checks").querySelector<SVGPathElement>('span[aria-hidden="true"] path');
+    const path = fold(host, "checks").querySelector<SVGPathElement>(
+      'span[aria-hidden="true"] path',
+    );
     const onPage = path?.getScreenCTM();
     if (!path || !onPage) throw new Error("no caret drawn");
     const at = (length: number) => path.getPointAtLength(length).matrixTransform(onPage);
