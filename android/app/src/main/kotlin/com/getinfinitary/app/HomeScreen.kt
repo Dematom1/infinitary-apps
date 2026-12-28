@@ -824,6 +824,7 @@ internal fun CardPage(
         if (typingHere) typing.card = card.id
         onDispose { if (typing.card == card.id) typing.card = null }
     }
+    val typingNow by rememberUpdatedState(typingHere || keyboardUp)
     KeepCardPlace(scroll, typingHere, holdsKeyboard = typingHere && keyboardUp) { bodySpan }
     KeepsReplyKeyboard(shown, { replyFocused }, keyboardUp, faceReply)
     val softKeyboard = LocalSoftwareKeyboardController.current
@@ -1177,7 +1178,7 @@ internal fun CardPage(
     fun Choices(back: Boolean) {
         val question = discard
         val carefulAsk = careful
-        val face = if (back) null else CardFacePlace(scroll, placedIn)
+        val face = if (back) null else CardFacePlace(scroll, { bodySpan.second - bodySpan.first }, { factsPlace.laid }, { typingNow }, placedIn)
         val carefulWords = carefulAsk?.let { PhoneTheirs.carefulQuestion(card.value, it) }
         if (question != null && back == showsBack && shown && !card.isPast) {
             DiscardQuestion(enabled && draw.ready && !carry.holds, face) { confirm ->
@@ -1559,7 +1560,7 @@ private fun DiscardQuestion(enabled: Boolean, face: CardFacePlace?, answer: (Boo
 /**
  * A choice that asks first, in place of the foot's choices: its question, then Cancel, focused, and the choice itself.
  * It stands taller than the choices it replaces, so it scrolls into view as it opens, its buttons last: they win a card
- * too short for both. On the card's face (`face`) they then stay in view as the card changes round them (`keepsInView`).
+ * too short for both. On the card's face (`face`) they then stay in view as the card loses room or its status line changes height (`keepsInView`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1590,6 +1591,6 @@ private fun ConfirmQuestion(words: String, yes: String, danger: Boolean, tag: St
         repeat(2) { withFrameNanos {} }
         whole.bringIntoView()
         buttons.bringIntoView()
-        if (face != null) buttons.keepsInView(face) { buttonsAt }
+        face?.keepsInView { buttonsAt }
     }
 }

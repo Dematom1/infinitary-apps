@@ -4,6 +4,8 @@ import android.app.Application
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,6 +14,8 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.webkit.WebMessageCompat
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.StandInComputer
@@ -97,8 +101,7 @@ class CardQuestionStaysInViewTest : PhoneScreenFixture() {
     }
 
     /** Where the question's card shows its content; a card beside it has a scroller of its own. */
-    private fun shownCard() =
-        compose.onNode(hasTestTag("card-scroll") and hasAnyAncestor(hasTestTag("card-${MergeCardFixture.CARD_ID}"))).getUnclippedBoundsInRoot()
+    private fun shownCard() = scroller().getUnclippedBoundsInRoot()
 
     private fun whollyInView(cancel: SemanticsNodeInteraction) {
         val button = cancel.getUnclippedBoundsInRoot()
@@ -110,16 +113,59 @@ class CardQuestionStaysInViewTest : PhoneScreenFixture() {
         val computer = StandInComputer()
         showsTheCard(computer)
         val cancel = opensTheQuestion()
-        val before = shownCard()
+        anotherCardArrives(computer)
+        whollyInView(cancel)
+    }
 
-        // A new card's "1 new" takes the pager past the room beside the message box, so it gets a row of its own.
+    /** The shown card's own scroller. */
+    private fun scroller() = compose.onNode(hasTestTag("card-scroll") and hasAnyAncestor(hasTestTag("card-${MergeCardFixture.CARD_ID}")))
+
+    /** How far the shown card is scrolled down from its top, in pixels. */
+    private fun scrolled() = scroller().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
+    /** A second card, whose "1 new" takes the pager past the room beside the message box, so it gets a row of its own. */
+    private fun anotherCardArrives(computer: StandInComputer) {
+        val before = shownCard()
         val arrival = JsonObject(StandInComputer.home.list[1].jsonObject + mapOf("currentUpdateId" to JsonPrimitive("update-new"), "currentUpdateSeen" to JsonPrimitive(false)))
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 5), arrival)))
         until { showing("card-pager-count") }
         compose.waitForIdle()
         val after = shownCard()
         assertTrue("The pager took its room from the card, $before then $after", after.bottom < before.bottom)
-        whollyInView(cancel)
+    }
+
+    /**
+     * The iPhone's rule, which Android keeps too: "a fold opened or a body still growing while the question waits must
+     * not move what the captain reads" (PhoneCardFoot.swift, `showsWhole`).
+     */
+    @Test fun aTallerBodyUnderTheOpenQuestionLeavesTheCardWhereItIs() {
+        val computer = StandInComputer()
+        val (body, _) = showsTheCard(computer)
+        val cancel = opensTheQuestion()
+        val place = scrolled()
+        val was = cancel.getUnclippedBoundsInRoot()
+
+        body.says("type" to "drawn", "height" to 668)
+        assertTrue("The taller body took Cancel down from $was", cancel.getUnclippedBoundsInRoot().top > was.top + 300.dp)
+        assertEquals("The card's scroll as its body grew", place, scrolled(), 0f)
+
+        // The question was let go, so the pager taking room does not fetch it either.
+        anotherCardArrives(computer)
+        assertEquals("The card's scroll as another card arrived", place, scrolled(), 0f)
+    }
+
+    @Test fun aQuestionScrolledAwayIsLeftAsAnotherCardArrives() {
+        val computer = StandInComputer()
+        val (body, _) = showsTheCard(computer)
+        body.says("type" to "drawn", "height" to 668)
+        opensTheQuestion()
+        assertTrue("The question opened down the card", scrolled() > 200f)
+
+        scroller().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -10_000f) }
+        compose.waitForIdle()
+        assertEquals("The person is back at the card's top", 0f, scrolled(), 0f)
+        anotherCardArrives(computer)
+        assertEquals("The card's scroll as another card arrived", 0f, scrolled(), 0f)
     }
 
     @Test fun theDiscardQuestionStaysPutAsTheChecksLineIsRewritten() {

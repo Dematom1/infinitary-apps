@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -39,7 +40,7 @@ import kotlinx.serialization.json.JsonElement
  * leaves the strip's state and view to [CardFactsStrip], because R8 compiled `CardPage` into a method Android's verifier
  * rejected once the page held them itself, and the release app crashed at start.
  */
-class CardFactsSlot(private val place: CardFactsPlace) {
+class CardFactsSlot(val place: CardFactsPlace) {
     var html by mutableStateOf<String?>(null)
         private set
 
@@ -65,6 +66,9 @@ class CardFactsSlot(private val place: CardFactsPlace) {
  */
 class CardFactsPlace {
     var height by mutableIntStateOf(0)
+
+    /** The height its place is laid out at now, in pixels. */
+    var laid by mutableIntStateOf(0)
 }
 
 /** Draws the slot's status line while the card's page draws its body (`draws`), or holds its place until the body splits it off again. */
@@ -73,7 +77,7 @@ fun CardFactsStrip(card: PhoneCard, slot: CardFactsSlot, draws: Boolean, session
     val facts = slot.html
     if (!draws) return
     if (facts != null) CardFactsStrip(card, facts, slot, session, front, faceUp)
-    else Spacer(Modifier.fillMaxWidth().padding(bottom = PhoneTheme.space2).height(slot.height.dp))
+    else Spacer(Modifier.fillMaxWidth().onSizeChanged { slot.place.laid = it.height }.padding(bottom = PhoneTheme.space2).height(slot.height.dp))
 }
 
 @Composable
@@ -91,7 +95,7 @@ private fun CardFactsStrip(card: PhoneCard, facts: String, slot: CardFactsSlot, 
             // Until it draws, the strip holds the iPhone's 48 dp, the least a drawn body reports, so the WebView lays its page out.
             // The gap under it is the iPhone foot's spacing; the reply field below sets no margin of its own.
             // Its place stands at the height the line last drew meanwhile, so the card never shortens under the scroller.
-            modifier = Modifier.fillMaxWidth().padding(bottom = PhoneTheme.space2)
+            modifier = Modifier.fillMaxWidth().onSizeChanged { slot.place.laid = it.height }.padding(bottom = PhoneTheme.space2)
                 .heightIn(min = if (height > 0) 0.dp else slot.height.dp).wrapContentHeight(Alignment.Top).height(if (height > 0) height.dp else 48.dp).padding(horizontal = PhoneTheme.space4).testTag("card-facts"),
             factory = { viewContext ->
                 val drew: (Int) -> Unit = { height = it; slot.height = it }
