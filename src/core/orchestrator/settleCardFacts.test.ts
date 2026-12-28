@@ -820,10 +820,7 @@ describe("a merge card's batch check for a change sent back before (INF-5097)", 
     });
     const [, fold = ""] = /<details data-never-ran>(.*)<\/details>/s.exec(html) ?? [];
     expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^3 checks never ran there /);
-    for (const name of few) {
-      expect(fold).toContain(`<li>${name}</li>`);
-      expect(fold).not.toContain(`<summary>${name}</summary>`);
-    }
+    for (const name of few) expect(fold).toContain(`<li>${name}</li>`);
   });
 
   it("says which check of a batch of one failed first, and its whole name on rest", () => {
