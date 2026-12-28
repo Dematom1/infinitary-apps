@@ -254,6 +254,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: ["cards-secret-bring", "rest"], files: ["tests/helpers/phoneSecretBrings.ts"] },
   // INF-7344: the tasks-rest part's resting tasks on the test home.
   { parts: ["tasks-rest"], files: ["tests/helpers/phoneTasksRest.ts"] },
+  // An open question's hold on a card that loses room, at a large text size in the swipe part.
+  { parts: ["cards-swipe"], files: ["ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneQuestionHold.swift"] },
   // INF-4541 and INF-7399: the new cards "N new" walks on the test home, in the pager ring and the new cards walk.
   { parts: ["cards-merge", "cards-new"], files: ["tests/helpers/phoneNewCards.ts"] },
   // The typeface the test home holds to keep a body undrawn, in the swipe part's late cards and the new cards walk.

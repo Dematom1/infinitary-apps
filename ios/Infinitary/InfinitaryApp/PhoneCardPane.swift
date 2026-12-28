@@ -12,7 +12,13 @@ extension ScrollGeometry {
         PhoneVoiceScroll(offset: contentOffset.y, top: -contentInsets.top, end: max(travel, 0) - contentInsets.top,
                          room: containerSize.height)
     }
+    var question: PhoneQuestionHold.Reading {
+        PhoneQuestionHold.Reading(offset: fromTop, room: containerSize.height, content: contentSize.height)
+    }
 }
+
+/// A pane's own hold on its open question, kept out of what draws it.
+@MainActor final class PhoneQuestionPlace { var hold = PhoneQuestionHold() }
 
 struct PhoneCardPane: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -111,6 +117,8 @@ struct PhoneCardPane: View {
     @State var carefulOffer: PhoneSwipeCardVersion?
     /// Counts each layout of a question on the card's face (showsWhole).
     @State var questionLaidOut = 0
+    /// Brings that question back when the card loses room (PhoneQuestionHold); an object, so a scroll's readings draw nothing.
+    @State var questionHold = PhoneQuestionPlace()
     @State var photoSelection: [NSItemProvider] = []
     @State var libraryOpen = false
     @State var look = PhonePhotoLook()
@@ -665,6 +673,13 @@ struct PhoneCardPane: View {
                 }
                 .onChange(of: revealedNote?.seq) {
                     withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { scroller.scrollTo(Self.noteReveal, anchor: .center) }
+                }
+                .onScrollGeometryChange(for: PhoneQuestionHold.Reading.self) { $0.question } action: { _, reading in
+                    let moves = messageContext.readerScrolls || messageContext.keyboardUp || replyFocus != nil || noteFocus
+                    let follows = questionHold.hold.follows(reading, slack: PhoneTheme.space3, moves: moves)
+                    if follows, shown, !showsBack, !pinsFrame, discardOffer != nil || carefulOffer != nil {
+                        scroller.scrollTo(Self.contentEnd, anchor: .bottom)
+                    }
                 }
                 .onChange(of: questionLaidOut) { if !pinsFrame { scroller.scrollTo(Self.contentEnd, anchor: .bottom) } }
                 .onChange(of: replyGrew) {
