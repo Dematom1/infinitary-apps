@@ -810,6 +810,22 @@ describe("a merge card's batch check for a change sent back before (INF-5097)", 
     expect(html).not.toContain("Release notes");
   });
 
+  // Intent: the same approved plan: a short name on the merge card never costs its whole one.
+  it("opens a few never-run checks to their whole names where the short ones leave words out", () => {
+    const few = batch3211.cancelled.slice(0, 3);
+    const html = strip({
+      sentBack: [
+        { head: EARLIER, reason: "It broke the typecheck.", at: now - 3_600_000, notRun: few },
+      ],
+    });
+    const [, fold = ""] = /<details data-never-ran>(.*)<\/details>/s.exec(html) ?? [];
+    expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^3 checks never ran there /);
+    for (const name of few) {
+      expect(fold).toContain(`<li>${name}</li>`);
+      expect(fold).not.toContain(`<summary>${name}</summary>`);
+    }
+  });
+
   it("says which check of a batch of one failed first, and its whole name on rest", () => {
     const [first = "", second = ""] = batch3211.failed;
     const html = strip({

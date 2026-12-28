@@ -1583,15 +1583,15 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
 }
 
 /**
- * The batch's checks that never ran on a sent-back version, in their short names: a few on the
- * line itself, and more as a count that opens to their kinds, and a kind to its whole names, so
- * no reader meets a wall of names and the keyboard reaches each one.
+ * The batch's checks that never ran on a sent-back version: a few on the line itself where their
+ * short names are whole, and otherwise a count that opens to their kinds, and a kind to its whole
+ * names, so no reader meets a wall of names and the keyboard reaches each whole one.
  */
 function neverRanThere(names: readonly string[]): string {
   if (names.length === 0) return "";
   const short = shortCheckNames(names);
-  if (names.length <= CHECK_ROWS)
-    return ` ${saidMark(BATCH_CHECK_SAID.neverRan(names.map((name) => short.get(name) ?? name)))}`;
+  if (names.length <= CHECK_ROWS && names.every((name) => short.get(name) === name))
+    return ` ${saidMark(BATCH_CHECK_SAID.neverRan(names))}`;
   const kinds = checkKinds(names, short).map(({ kind, members }) => {
     const many = members.length > 1 ? ` · ${members.length}` : "";
     const row = `${escapeCardText(kind)}${many}`;
