@@ -1,4 +1,5 @@
 import { type Dirent, readdirSync, rmSync, statSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { speaksRecordRefresh } from "@shared/contractFeatures";
 import { SESSION_COPY_FROM_MAX, type WorkOrderResponse } from "@shared/work";
@@ -246,7 +247,7 @@ export class RecordCopy {
   async copyAgain(prepare?: (incoming: string) => Promise<void>): Promise<void> {
     const incoming = `${this.dir}.returning`;
     const sessions = join(incoming, "sessions");
-    rmSync(incoming, { recursive: true, force: true });
+    await rm(incoming, { recursive: true, force: true });
     try {
       await new RecordCopy(this.options, sessions).copy();
       await prepare?.(incoming);
@@ -254,7 +255,7 @@ export class RecordCopy {
         if (!(await moveInside(join(sessions, ...name.split("/")), this.dir, name)))
           throw new Error("its record did not come home whole");
     } finally {
-      rmSync(incoming, { recursive: true, force: true });
+      await rm(incoming, { recursive: true, force: true });
     }
   }
 
