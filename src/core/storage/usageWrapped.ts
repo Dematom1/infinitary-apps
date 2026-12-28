@@ -17,6 +17,7 @@ import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 import {
   FIRSTMATE_USAGE_TASK_ID,
+  type FinishedCursor,
   localDate,
   localDates,
   localDayStart,
@@ -34,15 +35,15 @@ import {
 
 /**
  * One step of the read, about the period from `from` (all time for null).
- * Crew time and decisions grow with every response and every answer, so
- * each reads a slice of them past `after` and answers where the next
- * slice starts. The others stay whole though some walk their table: on a
- * record of 570,000 responses, read from disk on a busy computer, the
- * slowest took 3 s of the process's 10.
+ * Finished tasks, crew time and decisions grow with every task, response
+ * and answer, so each reads a slice of them past `after` and answers where
+ * the next slice starts. The others stay whole though some walk their
+ * table: on a record of 570,000 responses, read from disk on a busy
+ * computer, the slowest took 1.6 s of the process's 10.
  */
 export type WrappedStep = { from: number | null } & (
   | { part: "ledger" }
-  | { part: "closes" }
+  | { part: "closes"; after: FinishedCursor | null; tasks: number }
   | { part: "merged" }
   | { part: "peak" }
   | { part: "crew"; after: CrewCursor | null; records: number }
@@ -51,7 +52,7 @@ export type WrappedStep = { from: number | null } & (
 
 type WrappedParts = {
   ledger: { total: UsageAmount; ledgerDays: { first: string | null; last: string | null } };
-  closes: { closes: number[] };
+  closes: { closes: number[]; next: FinishedCursor | null };
   merged: { merged: number };
   peak: { peak: number };
   crew: { crew: CrewRow[]; next: CrewCursor | null };
@@ -62,8 +63,8 @@ export type WrappedStepAnswer = WrappedParts[keyof WrappedParts];
 /** Where steps are read: the record process, or the caller's own thread where the host has none. */
 export type WrappedStepRead = (step: WrappedStep) => WrappedStepAnswer | Promise<WrappedStepAnswer>;
 
-/** How much one step of crew time and of decisions reads. */
-export const WRAPPED_STEP_SIZES = { records: 50_000, cards: 250 };
+/** How much one step of finished tasks, of crew time and of decisions reads. */
+export const WRAPPED_STEP_SIZES = { tasks: 1_000, records: 50_000, cards: 250 };
 
 /**
  * One period's Wrapped numbers, read a step at a time so that no single
@@ -85,7 +86,18 @@ export async function usageWrapped(
   ): Promise<WrappedParts[P]> => (await read(asked)) as WrappedParts[P];
 
   const { total, ledgerDays } = await step<"ledger">({ part: "ledger", from });
-  const { closes } = await step<"closes">({ part: "closes", from });
+  const closes: number[] = [];
+  for (let after: FinishedCursor | null = null; ; ) {
+    const slice: WrappedParts["closes"] = await step<"closes">({
+      part: "closes",
+      from,
+      after,
+      tasks: sizes.tasks,
+    });
+    for (const at of slice.closes) closes.push(at);
+    if (!slice.next) break;
+    after = slice.next;
+  }
   const { merged } = await step<"merged">({ part: "merged", from });
   const { peak } = await step<"peak">({ part: "peak", from });
   const crewByModel = new Map<string, CrewRow>();
@@ -200,7 +212,7 @@ export function readWrappedStep(usage: UsageStore, step: WrappedStep): WrappedSt
     case "ledger":
       return usage.wrappedLedger(step.from);
     case "closes":
-      return { closes: usage.finishedAt(step.from) };
+      return usage.finishedPage(step.from, step.after, step.tasks);
     case "merged":
       return { merged: mergedSince(db, step.from) };
     case "peak":

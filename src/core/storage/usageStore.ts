@@ -37,6 +37,7 @@ import {
 } from "@shared/usage";
 import type { UsageWrappedQuery } from "@shared/usageWrapped";
 import type { AppDatabase } from "./db";
+import { indexedByBuilt } from "./indexReadiness";
 import { prepared } from "./statements";
 import { taskReadTable } from "./taskRecordFields";
 import { FIRSTMATE_USAGE_TASK_ID, foldUsageDays, PRICED_RECORD, USAGE_DAY_SUMS } from "./usageDays";
@@ -145,6 +146,9 @@ export type UsageNames = {
 const FINISHED_TASK =
   // i18n-exempt: SQL, never shown to a person
   "status = 'done' AND kind <> 'operation' AND assignee IS NOT NULL AND started_at IS NOT NULL AND closed_at IS NOT NULL";
+
+/** The last finished task a page read, in the order they closed. */
+export type FinishedCursor = { at: number; taskId: string };
 
 /**
  * A ledger row of its task's own conversation. A decision question's row
@@ -737,18 +741,30 @@ export class UsageStore {
     return { total, ledgerDays };
   }
 
-  /** When each task finished at or after `from` closed, oldest first, by the summary's rule (`FINISHED_TASK`). */
-  finishedAt(from: number | null): number[] {
-    return (
-      this.db
-        .prepare(
-          // i18n-exempt: SQL, never shown to a person
-          `SELECT closed_at FROM tasks
-           WHERE ${FINISHED_TASK} AND (@from IS NULL OR closed_at >= @from)
-           ORDER BY closed_at`,
-        )
-        .all({ from }) as { closed_at: number }[]
-    ).map((row) => row.closed_at);
+  /**
+   * When each task finished at or after `from` closed, oldest first, by the
+   * summary's rule (`FINISHED_TASK`): at most `limit` of them past `after`,
+   * and where the page after them starts, or null once none is left. It names
+   * its index: SQLite would choose the one by status and read every done task
+   * for each page.
+   */
+  finishedPage(
+    from: number | null,
+    after: FinishedCursor | null,
+    limit: number,
+  ): { closes: number[]; next: FinishedCursor | null } {
+    const rows = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT closed_at AS at, id AS taskId FROM tasks ${indexedByBuilt(this.db, "tasks_closed_at")}
+         WHERE ${FINISHED_TASK} AND (closed_at, id) > (@at, @taskId)
+         ORDER BY closed_at, id LIMIT @limit`,
+      )
+      .all({ ...(after ?? { at: from ?? 0, taskId: "" }), limit }) as FinishedCursor[];
+    return {
+      closes: rows.map((row) => row.at),
+      next: rows.length < limit ? null : (rows[rows.length - 1] ?? null),
+    };
   }
 
   private taskFactsOf(groups: readonly LedgerGroup[]): Map<string, TaskFacts> {

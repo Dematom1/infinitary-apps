@@ -139,7 +139,9 @@ function generatedHome(seed: number) {
       ...(fate === "operation" ? { kind: "operation" as const } : {}),
     });
     if (fate === "running") continue;
-    clock = moment();
+    // Some finish in one moment, as a merged batch's tasks do, so a step may end inside a tie.
+    const tied = finishedAt[finishedAt.length - 1];
+    clock = tied !== undefined && random() < 0.3 ? tied : moment();
     if (fate === "dropped") {
       tasks.close(id, { status: "dropped", reason: "cancelled", actor: "host" });
       continue;
@@ -335,9 +337,10 @@ describe("Usage's Wrapped numbers across generated homes", () => {
 describe("Usage's Wrapped numbers read in steps", () => {
   const CASES = Number(process.env.WRAPPED_CASES ?? 25);
   const SEED = 20929;
-  const WHOLE = { records: 1_000_000, cards: 1_000_000 };
+  const WHOLE = { tasks: 1_000_000, records: 1_000_000, cards: 1_000_000 };
 
   it("are those of one whole read, in every period and at every small step size", async () => {
+    let taskSlices = 0;
     let crewSlices = 0;
     let cardSlices = 0;
     for (let index = 0; index < CASES; index++) {
@@ -348,19 +351,21 @@ describe("Usage's Wrapped numbers read in steps", () => {
         for (const size of [1, 2, 3, 7]) {
           const stepped = await usageWrapped(
             (step) => {
+              if (step.part === "closes" && step.after) taskSlices++;
               if (step.part === "crew" && step.after) crewSlices++;
               if (step.part === "decisions" && step.after) cardSlices++;
               return readWrappedStep(usage, step);
             },
             { period },
-            { now: home.now, names: NAMES, sizes: { records: size, cards: size } },
+            { now: home.now, names: NAMES, sizes: { tasks: size, records: size, cards: size } },
           );
           expect(stepped, `case ${index}, ${period}, steps of ${size}`).toEqual(whole);
         }
       }
       home.db.close();
     }
-    // The steps did cut the homes' ledgers and answered cards into pieces.
+    // The steps did cut the homes' finished tasks, ledgers and answered cards into pieces.
+    expect(taskSlices).toBeGreaterThan(CASES);
     expect(crewSlices).toBeGreaterThan(CASES);
     expect(cardSlices).toBeGreaterThan(CASES);
   });

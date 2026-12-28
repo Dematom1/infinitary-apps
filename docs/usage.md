@@ -334,8 +334,10 @@ A number nothing in the record feeds is absent, never 0, a count of none include
 
 On a long record a first read takes longer than the record process gives any one read (`RECORD_READER_TIMEOUTS.answerMs`),
 so `usageWrapped` asks for it in steps (`WrappedStep`) and adds their answers up.
-The ledger's total, the finished tasks, the merged changes and peak crew are a step each.
-Crew time reads at most 50,000 ledger records a step and decisions at most 250 answered cards (`WRAPPED_STEP_SIZES`), each slice starting where the one before it stopped.
+The ledger's total, the merged changes and peak crew are a step each.
+Finished tasks are read at most 1,000 a step,
+crew time at most 50,000 ledger records and decisions at most 250 answered cards (`WRAPPED_STEP_SIZES`),
+each slice starting where the one before it stopped.
 A step of crew time starts on the last record of the step before it, so the gap between two steps is counted once.
 Each step waits its own turn in the record process, so a task's start or another read goes between two of them, and the numbers are those of one whole read.
 A step past the limit is refused alone, and the whole of Wrapped's read with it.
