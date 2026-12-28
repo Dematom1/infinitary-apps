@@ -143,8 +143,11 @@ class CardsMergeJourney : Journey() {
             device.swipe(arrayOf(Point(area.centerX(), from), Point(area.centerX(), from - by), Point(area.centerX(), from - by)), 60)
             CardNodes.awaitSettled()
         }
+        // Read to the card's last button: a small screen puts Review carefully on a row of its own above it, a row further
+        // from the end.
+        val last = By.res("card-action-merge")
         for (step in 0 until 40) {
-            if (placeOf(careful)?.let { it.height() >= tall } == true) break
+            if (placeOf(last)?.let { it.height() >= tall } == true) break
             read(dp(60))
         }
         // The row rides in over about 100 dp of the card's last scroll, so this lets go with it part way in.
