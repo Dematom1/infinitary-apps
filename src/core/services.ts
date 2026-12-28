@@ -42,6 +42,7 @@ import { startHomeSignIns } from "./forge/signInValues";
 import { startHomeAccounts } from "./homeAccountStartup";
 import { sweepHomeContainers } from "./homeMove/joinedContainers";
 import { clearHomeSignIns } from "./homeMove/ownSignIns";
+import { removeLeftStores } from "./homeMove/setAsideTasks";
 import { startHomeNotifier } from "./homeNotifier";
 import { attachHomeProjectGit, homeProjectWorkspace, openHomeProjectGit } from "./homeProjectGit";
 import { startHomeProjects } from "./homeProjects";
@@ -595,7 +596,7 @@ async function buildServices(
     onDisk,
     homeDevices,
     browsers: () => browsersThere,
-    leftRecordHome: (...left) => savedOutsideData.leftRecordHome(...left),
+    copyReturnedRecord: (...record) => savedOutsideData.copyReturnedRecord(...record),
     sessionFactories,
     repos,
     workspace,
@@ -1358,6 +1359,7 @@ async function buildServices(
     ticker,
     broadcast: broadcastEvent,
   });
+  void removeLeftStores(paths.userData, (line) => console.warn(`[infinitary] ${line}`));
   const savedOutsideData = startHomeSavedOutsideData({
     paths,
     outsideReads,
@@ -1369,7 +1371,6 @@ async function buildServices(
     firstmate,
     supervisor,
     placed,
-    setAside: homeDevices.setAsideWords(ticker.now, () => settings.getFirstmateClaudeSession()),
     scheduleStore,
     inbox,
     jobs,

@@ -91,7 +91,6 @@ export {
   type PlacedOutsideVisit,
   SavedOutsideData,
   type SavedOutsideDataOptions,
-  type SetAsideOutside,
 } from "./savedOutsideData";
 export { type IntegrationKeys, REDACTED } from "./secrets";
 export {

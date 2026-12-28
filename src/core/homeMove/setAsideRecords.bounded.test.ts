@@ -20,8 +20,7 @@ import type { OutsideDue } from "../integrations";
 import { openDatabase } from "../storage/db";
 import { encodeWake, FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { SettingsStore } from "../storage/settingsStore";
-import { setAsideWordsOnWork } from "./outsideWordsSetAside";
-import { homeSetAsideWords } from "./outsideWordsSetAsideHome";
+import { SetAsideWords, setAsideWordsOnWork } from "./outsideWordsSetAside";
 
 /**
  * INF-17483: "Google or X content past its days, or deleted by the person,
@@ -165,24 +164,22 @@ type Lives = {
 /** The computer that runs work on the first mate's list. */
 const STUDIO = "studio";
 
-/** The pass as each kind of computer runs it: the first mate's own, and one that runs work. */
+/** The compatibility reader with live Claude state, and its published work-computer order. */
 const RUNS = {
-  "the first mate's computer": async (at: Computer, until: number, lives: Lives = {}) =>
+  "the compatibility reader with a live record": async (
+    at: Computer,
+    until: number,
+    lives: Lives = {},
+  ) =>
     [
-      ...(await homeSetAsideWords(
-        at.homeData,
-        { inReach: () => false, version: () => undefined, ask: async () => ({ tasks: [] }) },
-        { list: () => [{ id: STUDIO, kind: "work" }] },
-        () => LATER_AT,
-        {
-          terminalFolder: () => {
-            lives.whileRead?.();
-            return at.terminal;
-          },
-          currentSession: () => lives.currentSession ?? null,
+      ...(await new SetAsideWords(at.homeData, () => {}, {
+        terminalFolder: () => {
+          lives.whileRead?.();
+          return at.terminal;
         },
-        () => (lives.runsOn === undefined ? undefined : { deviceId: lives.runsOn }),
-      ).delete(due(until))),
+        currentSession: () => lives.currentSession ?? null,
+        cleansHere: () => lives.runsOn === null,
+      }).delete(due(until))),
     ].sort(),
   "a computer that runs work": async (at: Computer, until: number, lives: Lives = {}) =>
     setAsideWordsOrders[SET_ASIDE_WORDS_ORDER].response
@@ -284,7 +281,7 @@ describe("words from outside in a first mate's record set aside", () => {
       } = LIVE[name];
       const at = computer("move-1");
       if (live.record) put(join(at.homeData, live.record), LINES);
-      await RUNS["the first mate's computer"](at, LATER_AT + DAY, live);
+      await RUNS["the compatibility reader with a live record"](at, LATER_AT + DAY, live);
       expect(live.kept(at).map((file) => readFileSync(file, "utf8").includes(WORDS))).toEqual(
         live.kept(at).map(() => true),
       );
@@ -304,7 +301,7 @@ describe("words from outside in a first mate's record set aside", () => {
         join(at.homeData, `crewmates/${TASK}/sessions/${TASK_SESSION}.jsonl`),
         LINES,
       );
-      await RUNS["the first mate's computer"](at, LATER_AT + DAY, { runsOn });
+      await RUNS["the compatibility reader with a live record"](at, LATER_AT + DAY, { runsOn });
       expect(readFileSync(at.taskClient, "utf8")).not.toContain(WORDS);
       expect(readFileSync(copy, "utf8")).toContain(WORDS);
     },
@@ -313,9 +310,11 @@ describe("words from outside in a first mate's record set aside", () => {
   it("go from a conversation's client files once it is no longer live here", async () => {
     const at = computer("move-1");
     put(join(at.homeData, `crewmates/${TASK}/sessions/${TASK_SESSION}.jsonl`), LINES);
-    await RUNS["the first mate's computer"](at, LATER_AT + DAY, { runsOn: null });
+    await RUNS["the compatibility reader with a live record"](at, LATER_AT + DAY, { runsOn: null });
     expect(readFileSync(at.taskClient, "utf8")).toContain(WORDS);
-    await RUNS["the first mate's computer"](at, LATER_AT + DAY, { runsOn: STUDIO });
+    await RUNS["the compatibility reader with a live record"](at, LATER_AT + DAY, {
+      runsOn: STUDIO,
+    });
     expect(readFileSync(at.taskClient, "utf8")).not.toContain(WORDS);
   });
 
@@ -342,7 +341,7 @@ describe("words from outside in a first mate's record set aside", () => {
     },
     {
       name: "a task that runs here again",
-      on: "the first mate's computer",
+      on: "the compatibility reader with a live record",
       runsOn: null,
       without: ["firstmate", "firstmate.db"],
       file: `crewmates/${TASK}/sessions/${TASK_SESSION}.jsonl`,
@@ -429,10 +428,10 @@ describe("words from outside in a first mate's record set aside", () => {
   it("never bring back a record that was removed", async () => {
     const at = computer("move-1");
     rmSync(join(at.aside, "firstmate.db"));
-    await RUNS["the first mate's computer"](at, READ_AT);
+    await RUNS["the compatibility reader with a live record"](at, READ_AT);
     expect(existsSync(join(at.aside, "firstmate.db"))).toBe(false);
     rmSync(at.aside, { recursive: true });
-    await RUNS["the first mate's computer"](at, LATER_AT + DAY);
+    await RUNS["the compatibility reader with a live record"](at, LATER_AT + DAY);
     expect(existsSync(at.aside)).toBe(false);
   });
 });

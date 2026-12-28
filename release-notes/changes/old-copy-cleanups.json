@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "old-copy-cleanups",
+      "kind": "removal",
+      "area": "devices",
+      "title": "Google and X content in old copies stays until the copy is removed",
+      "body": "Delete and the 30-day clean-up still cover the record your crew uses. Neither changes old copies left by moves or joins. You can remove a copy under Old copies from a move in General settings. Antigravity’s own folders still go at startup.",
+      "noPicture": "The notice, Delete answer and Remove control already show the same wording and actions.",
+      "noDocsSite": "The integrations page already says old copies stay until they are removed.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

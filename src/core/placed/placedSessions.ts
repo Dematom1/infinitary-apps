@@ -211,11 +211,11 @@ export type PlacedSessionsOptions = {
   updatingOf?: (deviceId: string) => boolean;
   /**
    * Runs a copy home of the record a task left on a computer it moved off,
-   * with no word from outside due by then in it (`SavedOutsideData.leftRecordHome`).
+   * with no word from outside due by then in it (`SavedOutsideData.copyReturnedRecord`).
    * Read when it runs, since the pass is composed after the conversations;
    * absent, no words from outside are kept for a while.
    */
-  leftRecordHome?: (taskId: string, from: string, copy: () => Promise<void>) => Promise<void>;
+  copyReturnedRecord?: (taskId: string, copy: () => Promise<void>) => Promise<void>;
   /**
    * Where what a task's browser on a computer tells this Mac goes
    * (docs/task-browser.md, "On another computer"): its fact, its pictures
@@ -1485,9 +1485,9 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       },
       crewmateSessionsDir(this.options.paths, task),
     );
-    const { leftRecordHome } = this.options;
-    return leftRecordHome
-      ? leftRecordHome(task, deviceId, () => record.copyAgain())
+    const { copyReturnedRecord } = this.options;
+    return copyReturnedRecord
+      ? copyReturnedRecord(task, () => record.copyAgain())
       : record.copyAgain();
   }
 

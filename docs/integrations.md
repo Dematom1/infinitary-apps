@@ -1229,7 +1229,7 @@ within those days,
 and the captain's delete in Settings removes them all.
 The app cannot tell which of them hold those words, so it judges by when each key was written and each file was last kept.
 While a crewmate changes the panel, its draft's store, a copy that keeps those times, and its draft's files go by the same rule.
-The stores and kept files in a first mate's record that a move or join set aside are held to the same rule there ([Task retention](task-retention.md#words-from-outside)).
+A first mate's record that a move or join set aside keeps its stores and files until the copy is removed ([Task retention](task-retention.md#old-copies)).
 A panel's manifest naming the retired `net` or `secrets` is refused, saying to name an integration instead (`retiredGrantWords`); the mediated fetch channel stays for older readers and refuses every call.
 
 ## Tests

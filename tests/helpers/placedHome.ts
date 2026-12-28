@@ -19,7 +19,6 @@ import type {
   ReadWorkflowInput,
 } from "../../src/core/forge";
 import { GitHubForge } from "../../src/core/forge/providers/github/githubForge";
-import { homeSetAsideWords } from "../../src/core/homeMove/outsideWordsSetAsideHome";
 import { HomeImages } from "../../src/core/image/homeImages";
 import {
   FIRSTMATE_READER,
@@ -409,8 +408,8 @@ export function startPlacedHome(options: {
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(options.browsers ? { browsers: options.browsers } : {}),
     // Late-bound, as `createServices` binds it: the pass is set up below.
-    leftRecordHome: (taskId, from, copy) =>
-      outsideData ? outsideData.leftRecordHome(taskId, from, copy) : copy(),
+    copyReturnedRecord: (taskId, copy) =>
+      outsideData ? outsideData.copyReturnedRecord(taskId, copy) : copy(),
     broadcastEvent: (event) => events.push(event),
     now,
     ...(homePersonalSet ? { personal: homePersonalSet } : {}),
@@ -692,7 +691,6 @@ export function startPlacedHome(options: {
           paths,
           reads: outsideReads,
           task: (id) => tasks.get(id),
-          tasksWithLeftCopies: () => tasks.withLeftCopies(),
           tasks: () => tasks.list(),
           openTasks: () => tasks.liveOrClosedSinceIds(Number.POSITIVE_INFINITY),
           kept: () => composed.kept(),
@@ -709,14 +707,6 @@ export function startPlacedHome(options: {
           },
           placed: (record, due, files, filesOnly) =>
             placed.deleteOutside(record, due, files, filesOnly),
-          setAside: homeSetAsideWords(
-            paths.userData,
-            devices,
-            options.pairing(),
-            now,
-            { terminalFolder: () => join(options.userData, "claude") },
-            (taskId) => tasks.get(taskId),
-          ),
           outputs: {
             computers: () => ["", ...placed.cleaningOutputs()],
             tasks: () => tasks.list(),

@@ -818,11 +818,6 @@ A computer that runs work reads every file of a conversation at each visit, sinc
 `src/core/integrations/savedOutsideData.test.ts` holds the pass over a scratch userData with the Google stand-in,
 and `src/core/placed/placedOutside.test.ts` holds it over a crewmate on a computer that runs work,
 across the real connection.
-`src/core/homeMove/outsideWordsSetAside.test.ts` holds it, with the Antigravity program's folders, over the task folders set aside at the home and on a computer a first mate left.
-`src/core/homeMove/setAsideRecords.bounded.test.ts` holds it over a first mate's record set aside and the Claude client's files left beside it,
-on both kinds of computer,
-in every place such words are kept,
-and `src/core/homeMove/setAsidePanels.bounded.test.ts` holds it over what panels saved and kept in that record.
 `src/core/personal/panelLeftovers.bounded.test.ts` holds it over the live record's panels: a draft's store and the files a panel and its draft kept.
 
 ### Old copies
@@ -833,112 +828,11 @@ what a task that moved to another computer left behind on the first one,
 and freed space inside a database file until SQLite writes over it.
 It is no place of the list above, and it stays until it is removed itself: the notice before the sign-in, the answer of both deletes and the docs site say so.
 The person removes what a move or a join set aside in Settings → General (`docs/devices.md`, "What a move set aside").
-Until it is,
-words due in it are still replaced on the same clock in two kinds of copy,
-as the rest of this section says:
-what a move or a join set aside,
-and a task's folder on a computer it moved off.
-
-A task moved off a computer that was out of reach leaves its whole folder there until it moves back or closes ([Helper](helper.md#moving-a-task-off-a-computer-that-is-out-of-reach)).
-Each such copy is a reader of its own in the ledger (`LeftCopy`,
-`src/core/integrations/leftCopies.ts`),
-starting with the hours and files its task still has there,
-so its words and saved files go on that computer at the first sweep after it is back,
-wherever the task runs by then.
-Its first read takes the whole copy, since a version that followed none may have settled what is still in it.
-A delete's answer counts the copy as its task's, once.
-When the copy is removed,
-its record comes home only after every word due by then is replaced there,
-in the passes' own queue (`SavedOutsideData.leftRecordHome`),
-so none this Mac's copy let go of comes back.
-`src/core/placed/leftFoldersOutside.test.ts` holds this and the folder a move leaves here, across the real connection,
-and `src/core/integrations/leftCopies.bounded.test.ts` over every walk of up to four reads, moves, returns, passes, deletes and closes.
-
-What a move or a join set aside is read too, on this Mac and on each computer that runs work (`SetAsideEverywhere`, `src/core/homeMove/outsideWordsSetAsideHome.ts`).
-Under `moved-away/<move>/` the task folders are those in `crewmates/`,
-`made-since/crewmates/`,
-`handed-over/crewmates/` and `work/tasks/`,
-and in each the conversations in `sessions/`,
-the answers kept in `placed/`,
-the outputs saved apart from a conversation,
-and the files from outside in its hand-over folder.
-Those outputs are a command's in `command-output/`,
-a long tool answer's in `temp/answers/`,
-and those of the Claude client's background commands in its scratch (`temp/claude-<uid>/<project>/<session>/tasks/`, or `temp/claude/...` on Windows).
-A task that ran on another computer can also hold what its home never answered:
-a steer no turn read, in `outbox.jsonl`,
-and the end of a finished background command's output, in `jobs.json`.
-Both files are read too.
-The first mate's own record is `moved-away/<move>/` itself and its `made-since/` (`setAsideRecords`,
-`src/core/homeMove/setAsideRecords.ts`).
-In it the pass reads the conversations in `firstmate/sessions/`,
-`firstmate/claude/` and `supervision/sessions/`,
-the long outputs in `overflow/`,
-less a text the captain pasted,
-which is their own message,
-and in its `firstmate.db` the rules' runs and every message still there,
-one its last turn was handed too,
-since nothing there marks that message waiting again (`rewriteSetAsideRecord`,
-`src/core/storage/setAsideRecordWords.ts`).
-There it also removes what panels saved in their stores (`plugin_kv`) and the files they kept (`panel-files/`),
-by the rule the live record's panels are held to (`docs/integrations.md`,
-"How a panel reaches them"):
-which kinds each panel read is in that record's own `integrations/panel-reads.json`,
-and an entry or a file goes once one of those kinds is past its days,
-or deleted by the captain,
-since the entry was written or the file was kept.
-A draft's go by its panel's reads,
-since no start comes there to clear them.
-An entry or a file that went counts as no conversation in a delete's answer,
-as in the live app.
-A `panel-reads.json` the pass could not read leaves the stores and the files for the next pass, as a file it could not remove stays for it, and neither holds up anything else.
-That database is read on the database thread as the version that left it wrote it,
-never migrated,
-and the freed bytes of what was replaced or removed are zeroed.
-A move copies the Claude client's files to the new home and leaves the ones on the old computer,
-so the pass also reads the client's own files for each session such a record or task folder holds a copy of,
-and for the one the first mate was in as it left,
-in every login's folder (`LeftClaudeFiles`).
-One that a conversation living on that computer now also holds is left to that conversation's own pass,
-and the folder is read again once it lives there no longer.
-On this Mac a task that runs on another computer is no such conversation:
-its folder here is only a copy (`LeftClaudeFiles.live`).
-Right before the files are written the pass asks again,
-and leaves the folder to the next one when a first mate or a task came back meanwhile.
-
-The ledger names none of what was read in these copies,
-and some belong to tasks the record does not hold,
-so the first pass reads each folder whole and keeps,
-in `moved-away/outside-words.json`,
-its files' count,
-size and newest change and when the earliest words left in it,
-or in the client's files for it,
-were read,
-or a panel's entry left there was written or its file kept (`SetAsideWords`,
-`src/core/homeMove/outsideWordsSetAside.ts`).
-A later pass reads only a folder that changed, holds words now due, or held something the last one could not finish, such as a file it could not read.
-That file holds none of the words, and it stays beside the moves' folders, never in one, so it neither changes a move's folder nor brings back one that was removed.
-A due answer that names a file saved from outside takes that file with it, since no ledger lists the files in a hand-over folder set aside.
-A due file the ledger does name goes from those folders too,
-and one that cannot be removed there,
-such as one open in another program on Windows,
-keeps its name in the ledger for the next sweep and holds up neither the live conversation nor its own saved file.
-The home reads its own folders,
-and asks each computer in reach,
-at most once an hour (`inf:computer:set-aside-words`;
-`docs/helper/words-from-outside-set-aside.md`),
-and all of them at once on a delete,
-whose answer counts a conversation once however many copies of it changed.
-A computer out of reach at a delete is asked at the first sweep after it is back.
-A computer that does not list `set-aside-words` keeps those words until Infinitary there is updated,
-and one that only controls this Mac,
-or whose first mate ran by a command that ended for good,
-runs nothing that could remove them.
-The Antigravity program's own folders in what a move or a join set aside go whole at the next start ("The Antigravity program's own conversations").
-Once a person removes such a folder (`docs/devices.md`,
-"What a move set aside"),
-nothing names the Claude client's own files for its conversations any longer,
-so no later pass reads those.
+Neither the age-based pass nor a Delete row changes what an old copy holds.
+A task moved off a computer that was out of reach leaves its folder there until the task moves back or closes ([Helper](helper.md#moving-a-task-off-a-computer-that-is-out-of-reach)).
+When the copy goes, its conversation history comes back to the live record, where words already due are replaced.
+The Antigravity program's own folders, with their conversations and sign-ins, still go whole at startup ("The Antigravity program's own conversations").
+A work computer still answers [the published old-copy order](helper/words-from-outside-set-aside.md) if an earlier first mate sends it.
 
 ## Notes moved from AGENTS.md
 

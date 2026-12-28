@@ -2159,14 +2159,12 @@ Nothing moves on its own, and a move between two computers in reach is unchanged
   if it was not yet (`keepAwayCopy`),
   and its conversation's record is brought home,
   since this computer copied it last at a turn's end there and sessions are never pruned (`PlacedSessions.copyRecordThere`),
-  with the words from outside due by then replaced there first and each file held here copied whole (`RecordCopy.copyAgain`);
+  with each file held here copied whole (`RecordCopy.copyAgain`) and any words from outside due by then replaced in the live record;
   then its working copy is retired there against the kept commit and the task's folder there removed (`PlacedCopies.removeAwayCopy`),
   and the record notes when (`away_copies[].kept.removed`) with a timeline line.
   A move back to that computer removes it before the work crosses, since its closed conversation there takes no moved work; a removal that fails ends the move with its reason, and the task stays where it is.
-  Until it goes,
-  words from outside in it and saved files in its hand-over folder still go once due (`docs/task-retention.md`,
-  "Words from outside"),
-  and that closed conversation is not one this computer waits to catch up on (`PlacedSessions.ready`).
+  The age-based pass and Delete leave the old folder alone (`docs/task-retention.md`, "Old copies").
+  Its closed conversation is not one this computer waits to catch up on (`PlacedSessions.ready`).
   A task that closes removes each kept copy on a computer in reach at once, and one out of reach at that computer's next contact (`PlacedSessions.removeAwayCopiesIfClosed`, `retireLeftover`).
 - **The first mate hears it when the captain asks.**
   No wake carries a task stranded on a computer out of reach.

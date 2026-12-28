@@ -11,7 +11,6 @@ import {
   FIRSTMATE_READER,
   type OutsideDue,
   removeNamedFiles,
-  removeSavedFiles,
   sessionIdsIn,
   taskWordFiles,
   writeDueOutsideData,
@@ -118,23 +117,6 @@ export class SetAsideWords {
     const next = this.pass.then(run, run);
     this.pass = next.catch(() => {});
     return next;
-  }
-
-  /**
-   * Removes files from outside, by kept name, from each set-aside copy of a
-   * task's hand-over folder, and answers those a copy still holds, such as
-   * one open in another program on Windows.
-   */
-  async deleteFiles(taskId: string, files: readonly string[]): Promise<string[]> {
-    const stays = new Set<string>();
-    for (const task of await setAsideTasks(this.homeData)) {
-      if (task.taskId !== taskId) continue;
-      for (const { file, error } of await removeSavedFiles(handedOverIn(task.dir), files)) {
-        stays.add(file);
-        this.fault(taskId, error);
-      }
-    }
-    return [...stays];
   }
 
   private fault(taskId: string, error: unknown): void {
