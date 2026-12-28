@@ -805,8 +805,8 @@ struct PhonePaneClip: Shape {
     @MainActor private final class Glide: NSObject {
         weak var scroller: UIScrollView?
         private(set) var link: CADisplayLink?
-        private let by: CGFloat, seconds: Double, began = CACurrentMediaTime(), moved: () -> Void
-        private var gone: CGFloat = 0
+        private let by: CGFloat, seconds: Double, moved: () -> Void
+        private var gone: CGFloat = 0, spent: Double = 0, last: CFTimeInterval?
         init(_ scroller: UIScrollView, by: CGFloat, for seconds: Double, moved: @escaping () -> Void) {
             self.scroller = scroller; self.by = by; self.seconds = seconds; self.moved = moved
             super.init()
@@ -816,7 +816,10 @@ struct PhonePaneClip: Shape {
         }
         @objc func tick(_ link: CADisplayLink) {
             guard let scroller else { return link.invalidate() }
-            let part = min(max((link.targetTimestamp - began) / seconds, 0), 1)
+            // Laying out the returning bar and row holds the first frames for 60 ms or more. Timed by the clock, the words then
+            // jumped up to 48 of their 72 points in one frame, so no frame counts for more than a sixtieth of a second.
+            spent += min(max(link.targetTimestamp - (last ?? link.timestamp), 0), 1.0 / 60); last = link.targetTimestamp
+            let part = min(spent / seconds, 1)
             let to = by * (1 - pow(1 - part, 3))
             scroller.contentOffset.y += to - gone; gone = to; moved()
             if part >= 1 { link.invalidate() }
