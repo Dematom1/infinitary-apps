@@ -8,8 +8,7 @@ extension PhoneJourney {
     /// Data: a first mate's note several screens long whose one button comes after its words (`card-end`), read once with
     /// nothing under the top bar, beside a short neighbour, and once with a focused project's row there, which leaves and returns with the bar.
     /// Completion, each time: wherever a slow scroll near the end rests, the top bar and the bottom row are both back with
-    /// the button whole, or both away; and a fast swipe into the end rests on it, so a further pull springs back to the
-    /// same place. Each step's problems are gathered and reported together.
+    /// the button whole, or both away; and a fast swipe into the end rests on it. Each step's problems are gathered and reported together.
     func testCardEnd() async throws {
         try await launchJoined()
         let raised = try await home("card-end")
@@ -30,61 +29,58 @@ extension PhoneJourney {
         XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
     }
 
+    /// Every distance is the body's foot from where it stands at the words' end, read first after swipes that ran into the
+    /// end several times over: the button moved between the words and the card's foot while the fault was there.
     private func cardEndProblems(_ step: String) -> [String] {
         let tabs = app.descendants(matching: .any).matching(identifier: "phone-tabs").firstMatch
-        let box = app.textFields["message-box"]
         let scroll = app.scrollViews["card-scroll"].firstMatch
         let body = app.webViews.matching(identifier: "card-body").firstMatch
         let done = app.buttons["note-done"]
         var problems: [String] = []
         let say = { (words: String) in problems.append("\(step): \(words)") }
 
+        settleCardScroll(scroll, body: body, up: true)
+        XCTAssertTrue(tabs.waitForPresence(timeout: 5), "\(step): the top bar never came back at the end\n\(app.debugDescription)")
+        waitForSteadyTarget(scroll)
+        let end = body.frame.maxY
+        let left = { body.frame.maxY - end }
+        /// What a rest with the bars back must hold.
+        let standsWhole = { (gesture: String) in
+            self.waitForSteadyTarget(scroll)
+            if abs(left()) > 2 { say("\(gesture) brought the bars back \(left()) points short of the end") }
+            if !waitForPhonePress(self.app.textFields["message-box"], timeout: 5) { say("\(gesture) brought the top bar back without the bottom row") }
+            if !done.isHittable || done.frame.maxY > scroll.frame.maxY + 0.5 {
+                say("after \(gesture) the button stands at \(done.frame), cut by the card's edge at \(scroll.frame.maxY)")
+            }
+        }
+
         settleCardScroll(scroll, body: body, up: false)
-        for _ in 0..<30 {
-            let left = done.frame.maxY - scroll.frame.maxY
-            if left <= 160 { break }
+        // The row rides back in over about the last 90 points; drags of 34 rest inside that stretch at least once.
+        var ended = false
+        for _ in 0..<30 where !ended {
+            let near = left() < 150
             dragInCardMargin(scroll, from: scroll.frame.minY + scroll.frame.height * 0.8,
-                             by: -min(max(left - 120, 40), scroll.frame.height * 0.6), speed: left > 700 ? 300 : 60)
+                             by: near ? -34 : -min(left() - 110, scroll.frame.height * 0.6),
+                             speed: near ? phoneNoGlideSpeed : left() > 700 ? 300 : 60)
+            ended = tabs.waitForPresence(timeout: 1.5)
+            if !ended && left() < 75 { say("a slow drag rested \(left()) points short of the end with the bars away") }
         }
-        if tabs.exists { say("the top bar was back before the end of the words") }
-        // Each short drag rests somewhere in the stretch where the row rides back in, which is about 90 points tall.
-        for drag in 1...16 {
-            dragInCardMargin(scroll, from: scroll.frame.midY, by: -34, speed: phoneNoGlideSpeed)
-            waitForSteadyTarget(done)
-            if tabs.exists {
-                if !box.isHittable { say("the top bar came back without the bottom row") }
-                if !done.isHittable || done.frame.maxY > min(scroll.frame.maxY, box.frame.minY) + 0.5 {
-                    say("at the end the button stands at \(done.frame), cut by the card's edge at \(scroll.frame.maxY)")
-                }
-                break
-            }
-            if box.exists && box.frame.minY < app.frame.maxY - 1 {
-                say("drag \(drag) rested with the bottom row part way in, at \(box.frame.minY) of \(app.frame.maxY), and the top bar away")
-            }
-        }
+        if ended { standsWhole("a slow drag") } else { say("slow drags never brought the bars back") }
         picture("card-end \(step), slowly")
-        if !tabs.exists { say("short drags never reached the end of the words") }
 
         settleCardScroll(scroll, body: body, up: false)
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: scroll.frame.minX + 8, dy: scroll.frame.minY + scroll.frame.height * 0.8))
         // The bars come back only at the end, so the first swipe after which they stand is the one that ran into it: a
         // touch after that one would put the words right and hide a slip.
-        var ended = false
+        ended = false
         for _ in 0..<10 where !ended {
             start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -scroll.frame.height * 0.6)),
                         withVelocity: XCUIGestureVelocity(rawValue: 3500), thenHoldForDuration: 0)
             ended = tabs.waitForPresence(timeout: 2)
         }
-        guard ended else { return problems + ["\(step): fast swipes never brought the top bar back"] }
-        waitForSteadyTarget(done)
+        if ended { standsWhole("a fast swipe") } else { say("fast swipes never brought the bars back") }
         picture("card-end \(step), fast")
-        let landed = done.frame.minY
-        dragInCardMargin(scroll, from: scroll.frame.midY, by: -90, speed: 200)
-        waitForSteadyTarget(done)
-        if abs(done.frame.minY - landed) > 2 {
-            say("a fast swipe rested \(landed - done.frame.minY) points short of the end")
-        }
         return problems
     }
 }
