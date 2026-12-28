@@ -346,7 +346,15 @@ Removing what a move set aside leaves any kept files an earlier version set asid
 A task on another computer keeps its files apart there, at the same moments, when that computer lists `kept-files-there` (`src/shared/contract-changes/kept-files-there.md`).
 Its `inf:session:clean-temp` at the close and its `inf:session:clean-files` after the week carry a `keep`: the task's key, title and close, when the chosen time ends, the home's clock, the person's last Remove and the hand-over files the outside-data ledger names.
 That computer then moves what the order would delete into its own `kept-files/<task key>/` in its work folder, owner-only, beside the same note, through the same `KeptFilesStore` (`docs/helper.md`, "Kept working files").
-The same three things are never kept there: the task folder's own parts, what the app derives (with that computer's background job rows, `jobs.json`), and words from outside, which go first; when the worker keeps its temporary folder, the home ledger keeps only the names of files that still stand in the home's hand-over folder, until that folder goes.
+The same three things are never kept there:
+the task folder's own parts,
+what the app derives (with that computer's background job rows,
+`jobs.json`),
+and words from outside,
+which go first;
+when the worker keeps its temporary folder,
+the home ledger keeps only the names of files that still stand in the home's hand-over folder,
+until that folder goes.
 The timeline says what moved and until when, as for a task here, with the computer's id in the note's data.
 
 The home's clock alone ends kept files there (`KeptFilesElsewhere` in `src/core/tasks/keptFilesElsewhere.ts`).
