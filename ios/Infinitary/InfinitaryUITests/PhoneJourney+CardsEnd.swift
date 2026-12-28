@@ -44,9 +44,11 @@ extension PhoneJourney {
         waitForSteadyTarget(scroll)
         let end = body.frame.maxY
         let left = { body.frame.maxY - end }
-        // A leaving bar is still there while it slides away, so its presence counts once the card holds still.
+        // The bars must come back only at a rest inside the end's stretch, so only there is their return waited for: a wait
+        // for bars that are rightly away lasts up to 40 seconds on a slow simulator, and ten of them spent the whole test.
         let barsBack = { () -> Bool in
-            guard tabs.waitForPresence(timeout: 2) else { return false }
+            waitForSteadyTarget(scroll)
+            if left() < 75 && !tabs.waitForPresence(timeout: 5) { return false }
             waitForSteadyTarget(scroll)
             return tabs.exists
         }
