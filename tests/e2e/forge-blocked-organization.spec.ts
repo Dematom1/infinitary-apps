@@ -32,7 +32,7 @@ const APP_PAGE_WORDS = APP_PAGE.replace("https://", "");
 const CLI_KEY = "gho_e2e_github_cli";
 const PROJECT = "acme/atlas";
 const CARD_ID = organizationCardId("forge-org:github.com/acme");
-const CARD_TITLE = "acme has not approved Infinitary on GitHub";
+const CARD_TITLE = m.cardOrganizationApproveTitle({ organization: "acme", host: "GitHub" });
 
 let launched: LaunchedApp | undefined;
 let github: GitHubStub | undefined;
@@ -126,7 +126,11 @@ test("Add project names the organization that limits apps, its page and GitHub C
   const add = await paste(page, PROJECT);
   const refusal = add.getByRole("status");
   await expect(refusal).toHaveText(
-    `GitHub says acme limits which apps can open its projects, and it has not approved Infinitary. One of its owners can approve it at ${APP_PAGE_WORDS}, and a member can ask them to there. Or choose Use GitHub CLI in Settings, Integrations.`,
+    m.settingsAddProjectNotApproved({
+      host: "GitHub",
+      organization: "acme",
+      page: APP_PAGE_WORDS,
+    }),
     { timeout: 60_000 },
   );
   await regionShot(add, test.info().outputPath("add-project-organization.png"));
@@ -135,8 +139,8 @@ test("Add project names the organization that limits apps, its page and GitHub C
 
   // A project that is not there names no organization.
   await paste(page, "octo/nowhere");
-  await expect(refusal).toContainText("could not be found where it lives", { timeout: 60_000 });
-  await expect(refusal).not.toContainText("approved");
+  await expect(refusal).toContainText(m.settleProblemProjectNotFound(), { timeout: 60_000 });
+  await expect(refusal).not.toContainText("acme");
 });
 
 test("a task an organization stops waits on a card that names it, and GitHub CLI chosen there starts it", async () => {

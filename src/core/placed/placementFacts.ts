@@ -18,6 +18,7 @@ import type { ComputerSignIns } from "@shared/signIns";
 import { type WorkOrderResponse, workOrders } from "@shared/work";
 import { primeClaudeExecutable } from "../claude/claudeCli";
 import { runtimeFact } from "../environments/runtimeFacts";
+import type { ProjectReading } from "../forge/forge";
 import { gitFound } from "../helper/found";
 import { captureLoginPath, hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
@@ -232,4 +233,17 @@ export async function answerPlacementFacts(
     Promise.race([signIns().catch(() => null), aborted(signal).then(() => null)]),
   ]);
   return { ...facts, signIns: accounts };
+}
+
+/**
+ * A computer's facts as the reading its host gave: one that lacks the
+ * sign-in altogether names no organization, so it reads hidden, and a start
+ * there then holds on that sign-in.
+ */
+export function projectReadingOf(
+  facts: Pick<PlacementFacts, "projectAccess" | "projectSignIn" | "projectBlock"> | undefined,
+): ProjectReading {
+  if (facts?.projectBlock) return { reads: "blocked", block: facts.projectBlock };
+  if (facts?.projectAccess === "available") return { reads: "opens" };
+  return { reads: facts?.projectSignIn ? "hidden" : "unknown" };
 }

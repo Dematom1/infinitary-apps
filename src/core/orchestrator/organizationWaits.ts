@@ -1,5 +1,4 @@
 import type { Card } from "@shared/cards";
-import type { PlacementFacts } from "@shared/placement";
 import {
   blockPlace,
   organizationCardId,
@@ -10,15 +9,14 @@ import {
 import type { PlaceWords } from "@shared/signIns";
 import type { ProjectReading } from "../forge/forge";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
+import type { CrewSupervisor } from "./crewSupervisor";
+import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { organizationCard } from "./hostCards";
 
 /** How often each project a task waits for is asked about again. */
 const RECHECK_MS = 2 * 60_000;
 /** GitHub's single sign-on address works for an hour, so a card older than this takes the newest one. */
 const PAGE_RENEW_MS = 30 * 60_000;
-
-/** What a computer other than the first mate's answers of its own sign-in (`AutomaticPlacement.projectReadingOn`). */
-type PlacedReading = Pick<PlacementFacts, "projectAccess" | "projectSignIn" | "projectBlock">;
 
 export type OrganizationWaitsHost = {
   tasks: {
@@ -35,10 +33,10 @@ export type OrganizationWaitsHost = {
     raise(card: ReturnType<typeof organizationCard>): void;
     withdraw(id: string, reason: string): void;
   };
-  /** Asks this computer's sign-in again, never a kept answer (`HomeForges.projectReading`). */
-  read?(origin: string, ask: { account?: string; fresh: true }): Promise<ProjectReading>;
-  readOn?(deviceId: string, origin: string): Promise<PlacedReading | undefined>;
-  placeOf(deviceId: string): PlaceWords | undefined;
+  /** Asks the sign-in on a computer again, never a kept answer (`AutomaticPlacement.projectReading`). */
+  read(computerId: string | null, origin: string, account?: string): Promise<ProjectReading>;
+  /** Another computer's place words; the first mate's own computer needs none. */
+  placeOf(computerId: string | null): PlaceWords | undefined;
   dispatch(taskId: string): Promise<unknown>;
   now(): number;
   disposed(): boolean;
@@ -61,14 +59,6 @@ export function heldAfter(reading: ProjectReading): Now {
     case "unknown":
       return { end: "keep" };
   }
-}
-
-/** The same, from another computer, whose facts call a hidden project unknown. A missing sign-in has a hold of its own. */
-export function heldAfterThere(facts: PlacedReading | undefined): Now {
-  if (facts?.projectBlock) return { end: "keep", block: facts.projectBlock };
-  return facts?.projectAccess === "available" || facts?.projectSignIn
-    ? { end: "lift" }
-    : { end: "keep" };
 }
 
 /**
@@ -99,12 +89,13 @@ export class OrganizationWaits {
 
   /** Holds a task no sign-in on `computerId` (null: this computer) can start, and asks for what ends it. */
   hold(taskId: string, computerId: string | null, block: ProjectBlock): void {
-    const ref = organizationGateRef(block, computerId ?? undefined);
+    const ref = organizationGateRef(block, computerId);
     const place = blockPlace(block);
     if (this.host.tasks.get(taskId)?.gate?.ref !== ref)
       this.host.tasks.hold(taskId, {
         kind: "captain",
         ref,
+        // i18n-exempt: the task record's English, as a missing sign-in's hold; its card has the person's words
         reason:
           block.kind === "sso"
             ? `waiting for ${block.organization}'s single sign-on on ${place}`
@@ -139,8 +130,8 @@ export class OrganizationWaits {
   private waiting(): { task: TaskRecord; ref: string; computerId: string | null }[] {
     return this.host.tasks.listOpen().flatMap((task) => {
       const ref = task.gate?.ref;
-      const computerId = organizationGateComputer(ref);
-      return ref && computerId !== undefined ? [{ task, ref, computerId }] : [];
+      const on = organizationGateComputer(ref);
+      return ref && on ? [{ task, ref, computerId: on.computerId }] : [];
     });
   }
 
@@ -158,7 +149,10 @@ export class OrganizationWaits {
       if (!answer) {
         // A project that left where it lived waits for nobody there.
         answer = origin
-          ? this.now(origin, computerId, repo.forgeAccount)
+          ? this.host
+              .read(computerId, origin, repo.forgeAccount)
+              .catch((): ProjectReading => ({ reads: "unknown" }))
+              .then(heldAfter)
           : Promise.resolve({ end: "lift" });
         answers.set(key, answer);
       }
@@ -177,19 +171,6 @@ export class OrganizationWaits {
     }
   }
 
-  private async now(
-    origin: string,
-    computerId: string | null,
-    account: string | undefined,
-  ): Promise<Now> {
-    if (computerId !== null)
-      return heldAfterThere(await this.host.readOn?.(computerId, origin).catch(() => undefined));
-    const reading = await this.host
-      .read?.(origin, { ...(account ? { account } : {}), fresh: true })
-      .catch(() => undefined);
-    return heldAfter(reading ?? { reads: "unknown" });
-  }
-
   private card(ref: string) {
     const id = organizationCardId(ref);
     return [...this.host.cards.values()].find((card) => card.id === id && card.author === "host");
@@ -197,13 +178,10 @@ export class OrganizationWaits {
 
   private raise(ref: string, computerId: string | null, block: ProjectBlock): void {
     this.host.cards.raise(
-      organizationCard(
-        organizationCardId(ref),
-        block,
-        computerId === null
-          ? undefined
-          : { deviceId: computerId, place: this.host.placeOf(computerId) },
-      ),
+      organizationCard(organizationCardId(ref), block, {
+        computerId,
+        place: this.host.placeOf(computerId),
+      }),
     );
   }
 
@@ -215,6 +193,7 @@ export class OrganizationWaits {
     this.raise(ref, computerId, block);
     this.raisedAt.set(ref, this.host.now());
   }
+
   /** A change notice must not write, and several changes in one turn read once. */
   private changed(): void {
     if (this.settling) return;
@@ -227,8 +206,38 @@ export class OrganizationWaits {
       );
       if (cards.length === 0) return;
       const wanted = new Set(this.waiting().map(({ ref }) => organizationCardId(ref)));
+      // i18n-exempt: the card record's English reason, never shown to a person
       for (const card of cards)
         if (!wanted.has(card.id)) this.host.cards.withdraw(card.id, "no task waits for it");
     });
   }
+}
+
+/** The owner over the crew's own record, cards and starts. */
+export function organizationWaitsOf(
+  options: Pick<CrewSupervisorOptions, "tasks" | "repos" | "machines" | "projectReading">,
+  crew: Pick<CrewSupervisor, "cards" | "starts">,
+  clock: { now(): number; disposed(): boolean },
+): OrganizationWaits {
+  const { tasks, repos, machines, projectReading } = options;
+  return new OrganizationWaits({
+    tasks: {
+      get: (id) => tasks.get(id),
+      listOpen: () => tasks.listOpen(),
+      onChange: (listener) => tasks.onChange(listener),
+      hold: (id, gate) => tasks.starts.returnStart(id, { kind: "held", gate }),
+      lift: (id, line) => tasks.placement.setGate(id, null, line),
+    },
+    repo: (id) => repos.get(id),
+    cards: {
+      values: () => crew.cards.values(),
+      raise: (card) => crew.cards.hostCards.raiseHostCard(card),
+      withdraw: (id, reason) => crew.cards.hostCards.withdrawHostCard(id, reason),
+    },
+    read: async (computerId, origin, account) =>
+      (await projectReading?.(computerId, origin, account)) ?? { reads: "unknown" },
+    placeOf: (computerId) => (computerId ? machines?.placeOf(computerId) : undefined),
+    dispatch: (taskId) => crew.starts.dispatchQueuedTask(taskId),
+    ...clock,
+  });
 }

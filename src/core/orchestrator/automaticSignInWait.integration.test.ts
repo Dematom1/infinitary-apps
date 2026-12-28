@@ -330,7 +330,7 @@ async function commission(
     home: () => thisDeviceSystem(),
     forgeSignIns: () => [],
     knownForgeHosts: () => [{ host: HOST, kind: "github" }],
-    projectBlock: async () => block,
+    projectReading: async () => (block ? { reads: "blocked", block } : { reads: "hidden" }),
   });
   try {
     const { repo } = await ctx.repos.setup({

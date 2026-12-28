@@ -18,7 +18,10 @@ export const projectBlockSchema = z
     /** Where a person ends it: the host's page for Infinitary's authorization, or its single sign-on. */
     page: z.string().max(2048),
   })
-  .refine((block) => pageOn(block.page, block.host), "the page is not the host's own");
+  .refine((block) => pageOn(block.page, block.host), {
+    // i18n-exempt: a schema's own refusal, never shown to a person
+    message: "the page is not the host's own",
+  });
 export type ProjectBlock = z.infer<typeof projectBlockSchema>;
 
 /** Whether an address is an https page of `host` itself, with no sign-in in it. */
@@ -36,6 +39,7 @@ export function blockPlace(block: Pick<ProjectBlock, "host">): string {
 /** The block as one English sentence: what a refusal served to a model says, and what `blockSaidIn` reads. */
 export function projectBlockText(block: Pick<ProjectBlock, "kind" | "host" | "organization">) {
   const place = blockPlace(block);
+  // i18n-exempt: served to a model, and read back into the catalog's words by `blockSaidIn`
   return block.kind === "sso"
     ? `${place} says the ${block.organization} organization needs its single sign-on before Infinitary can open its projects.`
     : `${place} says the ${block.organization} organization limits which apps can open its projects, and it has not approved Infinitary.`;
@@ -69,19 +73,21 @@ export function blockSaidIn(words: string): SaidPart | undefined {
     : saidPart("settleProblemNotApproved", { organization, host });
 }
 
-/** What a task held for a block waits behind: the organization, on this computer or on `deviceId`. */
+/** What a task held for a block waits behind: the organization, on this computer or on `computerId`. */
 export function organizationGateRef(
   block: Pick<ProjectBlock, "host" | "organization">,
-  deviceId?: string,
+  computerId: string | null,
 ): string {
   const at = `forge-org:${block.host}/${block.organization.toLowerCase()}`;
-  return deviceId ? `${at}@${deviceId}` : at;
+  return computerId ? `${at}@${computerId}` : at;
 }
 
-/** The computer an organization's gate is on: null for this one, undefined for any other gate. */
-export function organizationGateComputer(ref: string | undefined): string | null | undefined {
+/** The computer an organization's gate is on, null for the first mate's; undefined for any other gate. */
+export function organizationGateComputer(
+  ref: string | undefined,
+): { computerId: string | null } | undefined {
   const found = /^forge-org:[^/@]+\/[^/@]+(?:@(.+))?$/.exec(ref ?? "");
-  return found ? (found[1] ?? null) : undefined;
+  return found ? { computerId: found[1] ?? null } : undefined;
 }
 
 /** The one card a gate's waiting tasks share. */

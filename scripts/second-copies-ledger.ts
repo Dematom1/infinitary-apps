@@ -173,7 +173,7 @@ export const LEDGER: Ledger = {
       stands("owns", "a task on a computer that runs work has its working copy made there, none here, and its background jobs are named by that computer", 2),
     ],
     "src/core/orchestrator/startSettle.ts": [
-      stands("link", "a start on another computer waits for that computer and its sign-in over the connection", 8),
+      stands("link", "a start on another computer waits for that computer and its sign-in over the connection", 9),
     ],
     "src/core/orchestrator/taskClose.ts": [
       stands("link", "a closed task's copy on another computer is retired by the same rule once that computer is in reach, so the home never reads a path there", 1),

@@ -760,7 +760,7 @@ export function forgeSignInCard(
 export function organizationCard(
   id: string,
   block: ProjectBlock,
-  there?: { deviceId: string; place: PlaceWords | undefined },
+  { computerId, place }: { computerId: string | null; place: PlaceWords | undefined },
 ): HostCard {
   const { organization, kind } = block;
   const host = blockPlace(block);
@@ -783,7 +783,7 @@ export function organizationCard(
   return hostCard({
     id,
     title: englishOf(title),
-    meta: there?.place?.label ?? host,
+    meta: place?.label ?? host,
     body: `${cardWordsMark([title, open])}${body}`,
     actions: sso
       ? []
@@ -795,8 +795,8 @@ export function organizationCard(
             effect: {
               kind: "open",
               target: "projects",
-              ...(there
-                ? { forgeSignInOn: { deviceId: there.deviceId, host: block.host } }
+              ...(computerId
+                ? { forgeSignInOn: { deviceId: computerId, host: block.host } }
                 : { signIn: block.host }),
             },
           },

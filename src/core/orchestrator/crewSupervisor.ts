@@ -67,7 +67,7 @@ import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
 import { momentsUnsaid } from "./momentsUnsaid";
-import { OrganizationWaits } from "./organizationWaits";
+import { type OrganizationWaits, organizationWaitsOf } from "./organizationWaits";
 import { endCritiqueAway, PLAN_CRITIQUE } from "./planCritiques";
 import {
   checkPlanDeclaration,
@@ -747,27 +747,7 @@ export class CrewSupervisor {
       },
       disposed: () => this.disposed,
     });
-    const { projectReading, automaticPlacement } = options;
-    this.organizationWaits = new OrganizationWaits({
-      tasks: {
-        get: (id) => options.tasks.get(id),
-        listOpen: () => options.tasks.listOpen(),
-        onChange: (listener) => options.tasks.onChange(listener),
-        hold: (id, gate) => options.tasks.starts.returnStart(id, { kind: "held", gate }),
-        lift: (id, line) => options.tasks.placement.setGate(id, null, line),
-      },
-      repo: (id) => options.repos.get(id),
-      cards: {
-        values: () => this.cards.values(),
-        raise: (card) => this.cards.hostCards.raiseHostCard(card),
-        withdraw: (id, reason) => this.cards.hostCards.withdrawHostCard(id, reason),
-      },
-      ...(projectReading ? { read: projectReading } : {}),
-      ...(automaticPlacement
-        ? { readOn: (deviceId, origin) => automaticPlacement.projectReadingOn(deviceId, origin) }
-        : {}),
-      placeOf: (deviceId) => options.machines?.placeOf(deviceId),
-      dispatch: (taskId) => this.starts.dispatchQueuedTask(taskId),
+    this.organizationWaits = organizationWaitsOf(options, this, {
       now: this.now,
       disposed: () => this.disposed,
     });

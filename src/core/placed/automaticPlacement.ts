@@ -31,6 +31,8 @@ import type { WorkShape } from "@shared/routingPolicy";
 import type { ComputerForges, ComputerSignIns } from "@shared/signIns";
 import type { WorkHours } from "@shared/workHours";
 import { type AccountSelectors, choiceThere } from "../computers/accountChoice";
+import type { ProjectReading } from "../forge/forge";
+import type { HomeForges } from "../forge/homeForges";
 import { narrowServedThere } from "../models/piAccountLists";
 import { thisDeviceSystem } from "../platform";
 import type { QuotaCatalogModel } from "../quota/auth";
@@ -67,7 +69,7 @@ import {
   platformUnread,
   signInUnread,
 } from "./moveReasons";
-import { readPlacementFacts } from "./placementFacts";
+import { projectReadingOf, readPlacementFacts } from "./placementFacts";
 import { resourceCapacity } from "./resourceCapacity";
 import type { WorkDevices } from "./workDevices";
 import { nextOpening } from "./workHours";
@@ -220,8 +222,8 @@ export class AutomaticPlacement {
       forgeSignIns?: () => ComputerForges["signIns"];
       /** The forge hosts on the person's own servers this computer knows. */
       knownForgeHosts?: () => readonly KnownForgeHost[];
-      /** What a project's host names as stopping this computer's own sign-in from it (`ProjectBlocks.on`). */
-      projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>;
+      /** Whether this computer's own sign-in opens a project, and what its host names as stopping it. */
+      projectReading?: HomeForges["projectReading"];
       /** This computer's system and chip; absent, the running process's. */
       home?: () => ReturnType<typeof thisDeviceSystem>;
       /** Re-read inherited choices after asynchronous compatibility reads. */
@@ -1115,16 +1117,21 @@ export class AutomaticPlacement {
   }
 
   /**
-   * Whether another computer's own sign-in opens a project now, for the
-   * tasks held on the organization that stopped it (`OrganizationWaits`):
-   * asked of that computer, which alone holds the sign-in. No answer is
-   * undefined.
+   * Whether a computer's own sign-in opens a project now, for the tasks
+   * held on the organization that stopped it (`OrganizationWaits`): asked of
+   * the computer that holds the sign-in, null being the first mate's.
    */
-  async projectReadingOn(
-    computerId: string,
+  async projectReading(
+    computerId: string | null,
     origin: string,
-  ): Promise<Pick<PlacementFacts, "projectAccess" | "projectSignIn" | "projectBlock"> | undefined> {
-    return (await this.facts(computerId, tmpdir(), [], withoutSignIn(origin)))?.facts;
+    account?: string,
+  ): Promise<ProjectReading> {
+    if (computerId)
+      return projectReadingOf(
+        (await this.facts(computerId, tmpdir(), [], withoutSignIn(origin)))?.facts,
+      );
+    const ask = { ...(account ? { account } : {}), fresh: true };
+    return (await this.options.projectReading?.(origin, ask)) ?? { reads: "unknown" };
   }
 
   private facts(
@@ -1177,7 +1184,10 @@ export class AutomaticPlacement {
       : (this.options.localFacts ?? readPlacementFacts)(request, cwd, {
           signal: ending.signal,
           knownForgeHosts: this.options.knownForgeHosts?.() ?? [],
-          ...(this.options.projectBlock ? { projectBlock: this.options.projectBlock } : {}),
+          projectBlock: async (asked) => {
+            const reading = await this.options.projectReading?.(asked);
+            return reading?.reads === "blocked" ? reading.block : undefined;
+          },
         }).then((facts) => ({
           facts,
           started,

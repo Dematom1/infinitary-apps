@@ -503,17 +503,39 @@ A GitHub organization can limit which apps open its projects, or ask for its own
   Only a read of the organization names the restriction: `GET /user/memberships/orgs/{org}` answers 403 with "the `acme` organization has enabled OAuth App access restrictions".
   Single sign-on is named by the header `X-GitHub-SSO: required; url=...` on a 403, whose address works for an hour; the header's `partial-results` form refuses nothing.
   An organization's IP allow list answers 403 with words that open the same way, and is not read as either.
-- **One reading** (`readProjectAccess` in `src/core/forge/providers/github/projectAccess.ts`, `Forge.projectAccess`): `opens`, `hidden`, `blocked` with a `ProjectBlock` (`src/shared/projectBlocks.ts`: the kind, the host, the organization and the page that ends it), or `unknown`.
+- **One reading** (`readProjectAccess` in `src/core/forge/providers/github/projectAccess.ts`,
+  `Forge.projectAccess`):
+  `opens`,
+  `hidden`,
+  `blocked` with a `ProjectBlock` (`src/shared/projectBlocks.ts`:
+  the kind,
+  the host,
+  the organization and the page that ends it),
+  or `unknown`.
   It reads the project, and after a 403 or 404 that names nothing, the membership.
   A rate limit, a 401, a 5xx or a lost connection is `unknown`, never a verdict, and a page that is not the host's own is dropped.
   The restriction is read on github.com alone, whose sign-in is an OAuth app's; single sign-on on any GitHub host.
 - **One asker** (`ProjectBlocks`, `src/core/forge/projectBlocks.ts`): each computer asks with the sign-in that serves the project and keeps an answer for a minute.
   It is asked only after a refusal, so a project that opens costs no call.
-- **Who says it**: Add project's refusal, `locate_project` and the setup card's answer to the first mate (`blockRefusal`), a merge's and a check reading's failure (`failureWithBlock`), and `plainProblem`'s line, which reads the app's sentence or GitHub's own words and otherwise keeps "could not be found where it lives".
-- **Two ways on**: an owner approves Infinitary on GitHub's page for its authorization, where a member can ask them to, or the person chooses Use GitHub CLI in Settings -> Integrations, whose sign-in the restriction does not cover.
+- **Who says it**:
+  Add project's refusal,
+  `locate_project` and the setup card's answer to the first mate (`blockRefusal`),
+  a merge's and a check reading's failure (`failureWithBlock`),
+  and `plainProblem`'s line,
+  which reads the app's sentence or GitHub's own words and otherwise keeps "could not be found where it lives".
+- **Two ways on**:
+  an owner approves Infinitary on GitHub's page for its authorization,
+  where a member can ask them to,
+  or the person chooses Use GitHub CLI in Settings -> Integrations,
+  whose sign-in the restriction does not cover.
   GitHub CLI is never asked until the person chooses it.
   Single sign-on covers GitHub CLI's sign-in too, so there the page is the one way.
-- **A task that cannot start waits** (`OrganizationWaits`, `src/core/orchestrator/organizationWaits.ts`), as one that lacks a sign-in does: behind `forge-org:<host>/<organization>`, with `@<device>` for another computer, whether Automatic placement found no computer that can open the project or a computer's own clone was refused.
+- **A task that cannot start waits** (`OrganizationWaits`,
+  `src/core/orchestrator/organizationWaits.ts`),
+  as one that lacks a sign-in does:
+  behind `forge-org:<host>/<organization>`,
+  with `@<device>` for another computer,
+  whether Automatic placement found no computer that can open the project or a computer's own clone was refused.
   A start on the first mate's computer whose working copy already exists goes on from that copy, as with any refused fetch.
   The tasks of one organization on one computer share one card, which names the organization, links its page and, for one that has not approved the app, opens that computer's sign-in in Integrations.
   The app asks again every two minutes while a task waits, and as soon as a sign-in on that computer changes; it asks past a kept answer.

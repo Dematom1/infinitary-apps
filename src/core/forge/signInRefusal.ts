@@ -66,6 +66,7 @@ export function signInWays(input: { host: string; name: string; repoId?: string 
  */
 export function blockRefusal(block: ProjectBlock, context: string): SignInRefusal {
   const place = blockPlace(block);
+  // i18n-exempt: a refusal served to the first mate, which stays English
   const ends =
     block.kind === "sso"
       ? `The captain signs in to the organization at ${block.page}, which works for an hour, then try again.`
@@ -80,6 +81,7 @@ export function blockRefusal(block: ProjectBlock, context: string): SignInRefusa
         ? []
         : [
             {
+              // i18n-exempt: a way out served to the first mate, which stays English
               label: `Open Integrations to use ${place} CLI`,
               effect: { kind: "open", target: "projects", signIn: block.host },
             },

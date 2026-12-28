@@ -28,7 +28,7 @@ export function startHomeAutomaticPlacement({
   homeRouting,
   supervisor,
   forgeSignIns,
-  projectBlock,
+  projectReading,
   homeName,
   decisions,
   knowledge,
@@ -52,7 +52,7 @@ export function startHomeAutomaticPlacement({
   homeRouting: Pick<HomeRouting, "selectors">;
   supervisor: () => Pick<CrewSupervisor, "placement">;
   forgeSignIns: Pick<ForgeSignIns, "view" | "knownHosts">;
-  projectBlock: HomeForges["projectBlock"];
+  projectReading: HomeForges["projectReading"];
   homeName: () => string;
   decisions: Parameters<typeof computerChooser>[0];
   knowledge: Pick<ReturnType<typeof startHomeKnowledge>, "directions">;
@@ -77,7 +77,7 @@ export function startHomeAutomaticPlacement({
     eligible: (record): boolean => supervisor().placement.automaticFor(record),
     forgeSignIns: () => forgeSignIns.view().signIns,
     knownForgeHosts: () => forgeSignIns.knownHosts(),
-    projectBlock,
+    projectReading,
     homeName,
     hoursOf: (computerId) => homeDevices.pairing.hours.of(computerId),
     chooser,

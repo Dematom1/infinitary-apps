@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { heldAfter, heldAfterThere } from "../../../orchestrator/organizationWaits";
+import { heldAfter } from "../../../orchestrator/organizationWaits";
+import { projectReadingOf } from "../../../placed/placementFacts";
 import type { ForgeApiResponse } from "../../api";
 import type { ProjectReading } from "../../forge";
 import { readProjectAccess } from "./projectAccess";
@@ -211,19 +212,19 @@ describe("what GitHub's answers say of a project", () => {
   it("lets a task held on another computer go only when that computer's answer names no block and no doubt", () => {
     const restricted = NAMED.restricted;
     if (restricted?.reads !== "blocked") throw new Error("no block");
-    expect(heldAfterThere(undefined).end).toBe("keep");
+    expect(heldAfter(projectReadingOf(undefined)).end).toBe("keep");
     for (const projectAccess of ["available", "unavailable", "unknown"] as const)
       for (const projectSignIn of [undefined, "github.com"])
         for (const projectBlock of [undefined, restricted.block]) {
           const lets = !projectBlock && (projectAccess === "available" || !!projectSignIn);
-          expect(
-            heldAfterThere({
-              projectAccess,
-              ...(projectSignIn ? { projectSignIn } : {}),
-              ...(projectBlock ? { projectBlock } : {}),
-            }).end,
-            JSON.stringify({ projectAccess, projectSignIn, projectBlock }),
-          ).toBe(lets ? "lift" : "keep");
+          const facts = {
+            projectAccess,
+            ...(projectSignIn ? { projectSignIn } : {}),
+            ...(projectBlock ? { projectBlock } : {}),
+          };
+          expect(heldAfter(projectReadingOf(facts)).end, JSON.stringify(facts)).toBe(
+            lets ? "lift" : "keep",
+          );
         }
   });
 });

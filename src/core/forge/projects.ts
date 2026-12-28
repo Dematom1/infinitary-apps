@@ -134,6 +134,7 @@ export async function remoteProjectsText(input: {
     if (exact && matching.length === 0 && host.key) {
       const block = await input.blockOn?.(host.host, host.key, exact).catch(() => undefined);
       if (block) {
+        // i18n-exempt: served to the first mate, which stays English
         parts.push(renderSignInRefusal(blockRefusal(block, `${exact} cannot be read here.`)));
         continue;
       }
