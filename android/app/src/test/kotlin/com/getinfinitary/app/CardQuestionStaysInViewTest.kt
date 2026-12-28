@@ -170,19 +170,39 @@ class CardQuestionStaysInViewTest : PhoneScreenFixture() {
 
     @Test fun theDiscardQuestionStaysPutAsTheChecksLineIsRewritten() {
         val computer = StandInComputer()
-        val (body, strip) = showsTheCard(computer)
+        val drawn = showsTheCard(computer)
         val cancel = opensTheQuestion()
         val place = cancel.getUnclippedBoundsInRoot()
-        fun stays(moment: String) = assertEquals("Cancel's place $moment", place, cancel.getUnclippedBoundsInRoot())
+        rewritesTheLine(computer, drawn, height = 79) { moment ->
+            assertEquals("Cancel's place $moment", place, cancel.getUnclippedBoundsInRoot())
+        }
+    }
 
+    /** The rewritten words can take one line more than the last, which is 24 dp here. */
+    @Test fun theDiscardQuestionStaysInViewAsTheChecksLineGrowsTaller() {
+        val computer = StandInComputer()
+        val drawn = showsTheCard(computer)
+        val cancel = opensTheQuestion()
+        val content = cardEnd()
+        rewritesTheLine(computer, drawn, height = 79 + 24)
+        assertEquals("The card's content grew with its line", content + 24f, cardEnd(), 0f)
+        whollyInView(cancel)
+    }
+
+    /** How far down the shown card scrolls, in pixels, which are dp here. */
+    private fun cardEnd() = scroller().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue()
+
+    /** The computer rewrites the checks line alone, and the card's page draws the body and the new line again. */
+    private fun rewritesTheLine(computer: StandInComputer, drawn: Pair<CardBody, CardBody>, height: Int, at: (String) -> Unit = {}) {
+        val (body, strip) = drawn
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 6))))
         val rewritten = pageAfter(listOf(body, strip))
-        stays("as the body is drawn again")
+        at("as the body is drawn again")
         rewritten.says("type" to "mounted", "facts" to line(6))
         val line = pageAfter(listOf(body, strip, rewritten))
-        stays("as the new line's page loads")
+        at("as the new line's page loads")
         rewritten.says("type" to "drawn", "height" to 68)
-        line.says("type" to "drawn", "height" to 79)
-        stays("once the new line drew")
+        line.says("type" to "drawn", "height" to height)
+        at("once the new line drew")
     }
 }
