@@ -19,11 +19,7 @@ import {
   repairTrialOf,
   SQUASH_ONLY_WORDS,
 } from "@shared/batches";
-import {
-  checkSnapshotSummary,
-  checksThatRan,
-  isRedCheckState,
-} from "@shared/checkSnapshot";
+import { checkSnapshotSummary, checksThatRan, isRedCheckState } from "@shared/checkSnapshot";
 import { englishOf, type Said, wordSaid } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
