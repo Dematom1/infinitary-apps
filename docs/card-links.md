@@ -255,6 +255,7 @@ is one to read or shows a view before and after,
 how many choices it holds and until when the link is open,
 in the card's language (`postWords`,
 `src/core/cardLinks/linkPreview.ts`).
+A post takes its title's direction from the first letter, so an Arabic title that opens with a Latin name is led by a right-to-left mark (`ledRightToLeft`).
 No word or picture of the card is in them, and no vote count.
 They are read from the finished copy, so a choice left out of it is not counted, and a name holding a word the author hid reads "Someone".
 

@@ -39,19 +39,6 @@ internal class DrawnWords(words: SemanticsNodeInteraction) {
         assertEquals("the ends of \"$words\" with a dot", listOf("right"), dottedEnds(lines.last()))
     }
 
-    /**
-     * English words that open with a one-digit number, such as "2 choices", have it alone at the left: the space after it
-     * is wider than the gap between the next word's first two letters. Read right to left, the number stands at the right
-     * and a whole word opens the line.
-     */
-    fun assertOpensWithADigitAtTheLeft(words: String, direction: LayoutDirection) {
-        assertEquals("the reading direction around \"$words\"", direction, this.direction)
-        val (first, second, third) = letters(whole)
-        val space = second.first - first.last
-        val gap = third.first - second.last
-        assertTrue("\"$words\" opens at the left with gaps of $space px, then $gap px", space >= gap * 2)
-    }
-
     /** Words that take more than one line end, on the last, in a capital I at the left: a bar thinner than any other character. */
     fun assertWrapsToAnIAtTheLeft() = with(drawn.node.layoutInfo.density) {
         // The dots under an Arabic letter take rows of their own.

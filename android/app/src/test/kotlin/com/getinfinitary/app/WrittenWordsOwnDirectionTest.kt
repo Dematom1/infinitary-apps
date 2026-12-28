@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.LayoutDirection
-import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneCardRequest
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneRequest
@@ -40,7 +39,6 @@ import org.robolectric.annotation.GraphicsMode
  * INF-17452: on a phone in Arabic, English words that people, the first mate or the crew wrote end in their own
  * punctuation everywhere, as on the iPhone: in conversation messages, card titles and threads, the task record and
  * Activity. Every line still begins at the side the app's language reads from.
- * INF-19366: the title and the line under a shared card's preview, which are in the card's language, read the same way.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -148,18 +146,6 @@ class WrittenWordsOwnDirectionTest(language: String, private val direction: Layo
         compose.onNodeWithTag("tab-activity").performClick()
         until { showing("activity-line-0") }
         readsToItsEnd(words, "activity-line-0")
-    }
-
-    @Test fun aSharedCardsPreview() {
-        val post = PhoneCardLinks.Post(
-            on = true, sealed = null, id = "post-1", title = "Someone wants your input", description = "2 choices · Open until January 14", picture = "",
-        )
-        compose.setContent { PhoneLook { PostSection(post, on = true, owed = null) {} } }
-        DrawnWords(compose.onNodeWithTag("share-posts-title", useUnmergedTree = true)).assertBeginsAtTheAppsSide(post.title)
-        DrawnWords(compose.onNodeWithTag("share-posts-description", useUnmergedTree = true)).run {
-            assertOpensWithADigitAtTheLeft(post.description, direction)
-            assertBeginsAtTheAppsSide(post.description)
-        }
     }
 
     @Test fun aMessageAsItIsTyped() {

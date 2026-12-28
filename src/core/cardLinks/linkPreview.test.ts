@@ -94,6 +94,15 @@ describe("a link's own preview", () => {
     expect(arabic.picture.what).toMatch(/\p{Script=Arabic}/u);
   });
 
+  // INF-19366, the approved plan: Arabic runs right to left. A post, the panel and the iPhone take a line's direction
+  // from its first letter, so a Latin name would turn the title around without the mark before it.
+  it("leads an Arabic title that opens with a Latin name with a right-to-left mark", async () => {
+    const latin = await words({ language: "ar", author: "Sam", buttons: BUTTONS });
+    expect(latin.post.title).toBe("\u200FSam بانتظار رأيك");
+    const arabic = await words({ language: "ar", author: "سامي", buttons: BUTTONS });
+    expect(arabic.post.title).toBe("سامي بانتظار رأيك");
+  });
+
   // The service's own reference sealer (the infinitary-infra repository's scripts/share-preview-seal.mjs) gives this
   // code for these bytes.
   it("opens with the code the share service works out, in the layout it reads", () => {

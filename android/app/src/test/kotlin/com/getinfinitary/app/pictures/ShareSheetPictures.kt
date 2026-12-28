@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.getinfinitary.app.LinkInputSheetBody
 import com.getinfinitary.app.LocalPalette
 import com.getinfinitary.app.PhoneFonts
@@ -82,16 +84,22 @@ fun ShareDaysPicture() = PhoneLook {
     }
 }
 
-private val POST = PhoneCardLinks.Post(
-    on = true, sealed = null, id = "post-1", title = "Someone wants your input", description = "2 choices · Open until January 14",
-    picture = Base64.getEncoder().encodeToString(File("../../tests/fixtures/pictures/link-preview.jpg").readBytes()),
+private fun post(title: String, description: String, picture: String) = PhoneCardLinks.Post(
+    on = true, sealed = null, id = "post-1", title = title, description = description,
+    picture = Base64.getEncoder().encodeToString(File("../../tests/fixtures/pictures/$picture").readBytes()),
 )
+
+/** The phone asks for a preview in its own language, so Arabic shows the computer's words for Sam, led by its right-to-left mark. */
+@Composable
+private fun samplePost() =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) post("\u200FSam بانتظار رأيك", "خياران · مفتوح حتى 14 يناير", "link-preview-ar.jpg")
+    else post("Someone wants your input", "2 choices · Open until January 14", "link-preview.jpg")
 
 /** Preview in posts and chats on a link made before previews: the switch, the picture and title, who sees them, and what Update link adds. */
 @Composable
 fun SharePostsPicture() = PhoneLook {
     Column(Modifier.fillMaxSize().background(LocalPalette.current.panel).padding(PhoneTheme.space4)) {
-        PostSection(POST, on = true, owed = PhoneCardLinks.PostOwed.Add) {}
+        PostSection(samplePost(), on = true, owed = PhoneCardLinks.PostOwed.Add) {}
     }
 }
 

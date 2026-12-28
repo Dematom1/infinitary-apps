@@ -1,6 +1,7 @@
 import { createCipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import { LINK_PICTURE } from "@shared/cardLinks";
 import { inLanguage } from "@shared/i18n/current";
+import { ledRightToLeft } from "@shared/i18n/direction";
 import { formatLanguageDate } from "@shared/i18n/format";
 import { loadLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
@@ -112,7 +113,8 @@ export async function postWords(
     return {
       picture: { language: copy.language, name: who, what, foot },
       post: {
-        title: oneLine(m.cardPostTitle({ who, what }), POST_TITLE_MAX),
+        // A post takes its title's direction from the first letter, which is the name's.
+        title: oneLine(ledRightToLeft(m.cardPostTitle({ who, what })), POST_TITLE_MAX),
         titleOnX: oneLine(asks ? m.cardPostAnswer() : m.cardPostRead(), POST_TITLE_MAX),
         description: oneLine(foot, POST_DESCRIPTION_MAX),
       },
