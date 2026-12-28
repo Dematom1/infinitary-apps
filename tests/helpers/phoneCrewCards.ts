@@ -184,11 +184,13 @@ async function raiseCardEnd(core: Core): Promise<{ title: string }> {
     id: "phone-card-end-short",
     title: "The tide table is up to date",
     body: "<p>The harbour office posted this week's tide table.</p>",
+    actions: [],
   });
   core.services.supervisor.addFirstmateCard({
     id: "phone-card-end",
     title,
     body: `<p>The crew sounded every berth this week, and the chart office has the readings.</p>${readings}<p>The next survey leaves after the spring tides.</p>`,
+    actions: [],
   });
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
