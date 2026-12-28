@@ -227,7 +227,7 @@ async function readFolder(
   }
   const spared = client.live(sessions, taskId);
   const cleaned = sessions.filter((session) => !spared.includes(session));
-  const files = [...kept, ...(await client.of(cleaned, taskId))];
+  const files = [...kept, ...(await client.of(cleaned))];
   const found = await dueAmong(files, noting, due.legacy);
   unread.push(...found.unread);
   if (taskId !== undefined) await removeNamedFiles(handedOverIn(dir), found.named);
@@ -268,8 +268,8 @@ async function keepingTimes<T>(dir: string, run: () => Promise<T>): Promise<T> {
 
 /**
  * Whether the folders set aside beside this work folder are the work run's to
- * clean and to check (`setAsideOnWork`): a first mate that lives there has its
- * own app do it, and one arriving is moving them now.
+ * clean and to check (`setAsideOnWork`). An arriving first mate is moving
+ * those folders; a resident first mate owns their explicit removal.
  */
 export function cleansSetAside(workDir: string): boolean {
   return (

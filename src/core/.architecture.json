@@ -1090,7 +1090,7 @@
     {
       "from": "orchestrator",
       "to": "integrations",
-      "why": "carries integration outcomes and watches a read's answer"
+      "why": "carries integration outcomes, watches a read's answer and cleans due hand-over files before a move reuses them"
     },
     {
       "from": "orchestrator",
@@ -2315,7 +2315,7 @@
     {
       "from": "placed",
       "to": "antigravity",
-      "why": "reads Antigravity's control profile and its contract change"
+      "why": "reads Antigravity's control profile and contract change, and leaves earlier workers' stores out of returning history"
     },
     {
       "from": "placed",

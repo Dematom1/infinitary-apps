@@ -7,7 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
-import { GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
+import { GOOGLE_DATA_FENCE, GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
+import { fenceOpening } from "@shared/outsideData";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { outsideDataDeletedNote } from "@shared/savedOutsideData";
 import { expect, it, vi } from "vitest";
@@ -188,6 +189,39 @@ it.each([
   },
 );
 
+it.each(["in reach", "out of reach"] as const)(
+  "does not bring a due attachment back home from a worker %s",
+  async (reach) => {
+    const world = await answeredLena("here");
+    const { at, home, handoverHere, handoverThere, outsideData } = world;
+    const [invoice = "missing"] = readdirSync(handoverHere);
+    const brief = "00112233445566aa-brief.pdf";
+    writeFileSync(join(handoverHere, brief), "from the captain");
+    model([{ text: "Carrying on there." }]);
+    await home.supervisor.moves.requestComputerMove(TASK, at.deviceId, "captain");
+    await landed(world, at.deviceId);
+    await expect.poll(() => home.tasks.get(TASK)?.activity).toBe("idle");
+    await expect.poll(() => home.tasks.get(TASK)?.shape?.home_copy?.sha).toBeDefined();
+    if (reach === "in reach") await outsideData.deleteNow();
+    else await pastItsDays(world);
+    expect(existsSync(join(handoverHere, invoice))).toBe(true);
+    expect(existsSync(join(handoverThere, invoice))).toBe(false);
+
+    if (reach === "out of reach") await movedHomeWhileAway(world);
+    else {
+      model([{ text: "Carrying on here." }]);
+      const asked = await home.supervisor.moves.requestComputerMove(
+        TASK,
+        RUNS_ON_THIS_MAC,
+        "captain",
+      );
+      expect(asked.ok, JSON.stringify(asked)).toBe(true);
+      await landed(world, RUNS_ON_THIS_MAC);
+    }
+    expect(readdirSync(handoverHere)).toEqual([brief]);
+  },
+);
+
 it.each([
   ["once it is past its days", pastItsDays],
   ["on the captain's delete", ({ outsideData }: Answered) => outsideData.deleteNow()],
@@ -247,6 +281,25 @@ it("brings the record of a copy left there home without the words deleted meanwh
   for (const line of lines) expect(() => JSON.parse(line)).not.toThrow();
   expect(lines.at(-1)).toBe(since);
   expect(lines.filter((line) => line.includes(NOTE.slice(0, 20)))).toHaveLength(1);
+});
+
+it("scrubs a last line cut short before returning a disconnected worker's record", async () => {
+  const world = await answeredLena("there");
+  const { home, outsideData, here, there } = world;
+  const at = Date.now();
+  await movedHomeWhileAway(world);
+  await outsideData.deleteNow();
+  const [transcript = "missing"] = filesHolding(there, LENA.subject);
+  const open = fenceOpening({ label: GOOGLE_DATA_FENCE, value: "0123456789abcdef", at });
+  const cut = `${JSON.stringify({ type: "note", text: open }).slice(0, -2)} ${LENA.subject}`;
+  appendFileSync(join(there, transcript), cut);
+
+  await home.supervisor.sessions.interruptCrewmate(TASK, "cancel");
+  await home.listen();
+  await expect.poll(() => left(world)?.kept?.removed, { timeout: 15_000 }).toBeDefined();
+
+  expect(filesHolding(here, LENA.subject)).toEqual([]);
+  expect(readFileSync(join(here, transcript), "utf8").trimEnd().split("\n").at(-1)).toContain(NOTE);
 });
 
 /** The files under `root` that hold `text`, by their path in it. */

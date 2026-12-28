@@ -124,4 +124,10 @@ it("ignores old-copy readers without discarding a live task's due hours or files
   const reads = new OutsideReads(root);
   expect(reads.due(READ_AT + 31 * DAY)).toEqual([task]);
   expect(reads.filesOf(task)).toEqual([attachment]);
+
+  reads.setDeleteBefore(READ_AT + DAY, GOOGLE_DATA_FENCE);
+  const reopened = new OutsideReads(root);
+  expect(reopened.deleteBefore(GOOGLE_DATA_FENCE)).toBe(READ_AT + DAY);
+  expect(reopened.due(READ_AT + 31 * DAY)).toEqual([task]);
+  expect(reopened.filesOf(task)).toEqual([attachment]);
 });

@@ -58,6 +58,8 @@ const fileSchema = z.object({
       z.array(z.object({ file: z.string().min(1).max(255), label: z.string(), at: z.number() })),
     )
     .default({}),
+  /** Due attachments left on the first mate while the task was running elsewhere. */
+  returnFiles: z.record(z.string().min(1).max(64), z.array(z.string())).default({}),
   /**
    * When the earliest words of each kind the Antigravity program's store of
    * a conversation may hold were read, by the kind's label, to the moment, so
@@ -283,6 +285,25 @@ export class OutsideReads {
     this.write();
   }
 
+  filesDueOnReturn(reader: string): readonly string[] {
+    return Object.hasOwn(this.state.returnFiles, reader) ? this.state.returnFiles[reader] : [];
+  }
+
+  /** Record the old home copies before asking a worker: a lost reply can still mean it deleted its files. */
+  rememberFilesDueOnReturn(reader: string, files: readonly string[]): void {
+    const kept = this.filesDueOnReturn(reader);
+    const due = [...new Set([...kept, ...files])];
+    if (due.length === kept.length) return;
+    this.state.returnFiles[reader] = due;
+    this.write();
+  }
+
+  clearFilesDueOnReturn(reader: string): void {
+    if (!Object.hasOwn(this.state.returnFiles, reader)) return;
+    delete this.state.returnFiles[reader];
+    this.write();
+  }
+
   /**
    * A task's files from outside now due: each by its own kind's moment in
    * `ofKind`, or `cutoff`. A file one kind's delete could not remove is due
@@ -332,7 +353,13 @@ export class OutsideReads {
 
   /** A conversation that no longer exists. */
   forget(reader: string): void {
-    if (!(reader in this.state.hours) && !(reader in this.state.files)) return;
+    if (
+      !(reader in this.state.hours) &&
+      !(reader in this.state.files) &&
+      !Object.hasOwn(this.state.returnFiles, reader)
+    )
+      return;
+    delete this.state.returnFiles[reader];
     delete this.state.hours[reader];
     delete this.state.files[reader];
     delete this.state.storeReads[reader];

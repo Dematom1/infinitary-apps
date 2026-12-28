@@ -27,7 +27,7 @@ import {
 } from "../antigravity/antigravityFolder";
 import { antigravityCrewHome } from "../antigravity/antigravityHomes";
 import { PlacedTasks } from "../helper/placedTasks";
-import { RecordCopy } from "./recordCopy";
+import { RecordCopy, removeInterruptedReturns } from "./recordCopy";
 import { WorkDevices } from "./workDevices";
 
 /**
@@ -101,6 +101,32 @@ function plainFilesUnder(dir: string): string[] {
     .map((name) => name.split(sep).join("/"))
     .sort();
 }
+
+/** INF-20701: return accepts earlier workers' history, never their machine-local store. */
+it("keeps the live Antigravity store when an earlier worker sends its own", async () => {
+  const root = scratchDir("record-return-legacy-");
+  const recordDir = join(root, "sessions");
+  const store = "antigravity/antigravity-cli/conversations/c1.db";
+  writeFiles(recordDir, [store]);
+  const copy = homeCopy(recordDir, async () => ({
+    files: [piece(store, "earlier worker's conversation"), piece("s1.jsonl", "returned history")],
+    more: false,
+  }));
+  await copy.copyAgain();
+  expect(readFileSync(join(recordDir, store), "utf8")).toBe(`content of ${store}\n`);
+  expect(readFileSync(join(recordDir, "s1.jsonl"), "utf8")).toBe("returned history");
+});
+
+/** INF-20701: an interrupted return cannot leave an unswept second copy in a live task folder. */
+it("clears abandoned return staging at startup without touching session records", async () => {
+  const root = scratchDir("record-return-boot-");
+  writeFiles(root, [`${TASK}/sessions.returning/sessions/s1.jsonl`, `${TASK}/sessions/s1.jsonl`]);
+  await removeInterruptedReturns(root);
+  expect(existsSync(join(root, TASK, "sessions.returning"))).toBe(false);
+  expect(readFileSync(join(root, TASK, "sessions/s1.jsonl"), "utf8")).toBe(
+    `content of ${TASK}/sessions/s1.jsonl\n`,
+  );
+});
 
 describe("a placed task's record copied home", () => {
   it.each(LINK_ROWS)(

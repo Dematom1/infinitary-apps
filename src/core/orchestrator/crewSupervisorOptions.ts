@@ -531,6 +531,7 @@ export type CrewSupervisorOptions = {
     import("../forge/gitEndpoint/gitEndpoint").GitEndpoint,
     "createdBy" | "carryCreated"
   >;
+  prepareReturnedFiles?: <T>(taskId: string, restore: () => Promise<T>) => Promise<T>;
   repos: RepoRegistry;
   /**
    * The account a project records on its host, as a wait for its sign-in

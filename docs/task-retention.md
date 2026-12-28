@@ -578,7 +578,7 @@ even when the rest of the clean-up is still to finish there (`PlacedOutsideVisit
 A computer without that (`antigravity-store-goes.md`) still sends its folder home:
 while the home's copy of a task holds one,
 that task waits for the computer's update.
-The folder in the copy a task left on a computer it moved off (`LeftCopy`) stays until that copy is removed.
+The folder in the copy a task left on a computer it moved off is never copied over the live store when history returns.
 
 `src/core/integrations/programStore.test.ts` holds this for an open task,
 `src/core/tasks/taskTemp.test.ts` and `src/core/helper/conversations.bindHere.test.ts` for a closed one,
@@ -614,7 +614,8 @@ X's words (`x-data`) follow the same clock under X's own label: 30 days (`X_DATA
 
 A file from outside saved into a task's hand-over folder, such as a Gmail attachment (`save_attachment`, [Integrations](integrations.md#google)), goes on the same clock: `OutsideReads` keeps its kept name, kind and time per task, and the pass that replaces that task's words removes each due file, or the delete removes it at once.
 On a computer that runs work the pass names the due files in `inf:session:delete-outside`'s `files`, and that computer removes them first, whatever its conversation is doing.
-A task that moved there from this Mac left its hand-over folder here, so the pass first removes the due files from that folder too.
+The pass records due names without changing the old hand-over folder a move left here.
+Before a move reuses that folder, it removes those old files and checks the files it will use against the current retention dates.
 A file that cannot be removed, such as one open in another program on Windows,
 holds up none of the conversation's words, on either computer:
 it keeps its name in the ledger,

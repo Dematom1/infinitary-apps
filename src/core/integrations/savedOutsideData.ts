@@ -305,7 +305,7 @@ export class SavedOutsideData {
       copy(async (incoming) => {
         const due = this.due();
         if (!due) return;
-        const rule = dueRule(due.kinds);
+        const rule = { ...dueRule(due.kinds), noWriter: true };
         const files = await conversationFiles({ dir: incoming }, undefined);
         const found = await dueAmong(files, rule, due.legacy);
         const written = await writeDue(found.due, rule, due.legacy);
@@ -313,6 +313,27 @@ export class SavedOutsideData {
           throw new Error("its live record still holds due words from outside");
       }),
     );
+  }
+
+  /** Clean the old home folder before it is reused, without dropping a newer save from a reachable worker. */
+  prepareReturnedFiles<T>(taskId: string, restore: () => Promise<T>): Promise<T> {
+    return this.queue(async () => {
+      const { reads } = this.options;
+      const remove = async (files: readonly string[]) => {
+        const stays = await removeSavedFiles(this.handedOverTo(taskId), files);
+        if (stays.length)
+          throw new Error("a due hand-over file could not be removed", { cause: stays[0]?.error });
+      };
+      await remove(reads.filesDueOnReturn(taskId));
+      const result = await restore();
+      const cutoff = this.cutoff();
+      if (cutoff !== undefined) {
+        const due = reads.dueFiles(taskId, cutoff, this.cutoffs());
+        await remove(due);
+      }
+      reads.clearFilesDueOnReturn(taskId);
+      return result;
+    });
   }
 
   /** One pass at a time: a delete waits for a sweep under way, and the other way round. */
@@ -434,6 +455,7 @@ export class SavedOutsideData {
     }
     // Its conversation is on the computer that runs it: that computer replaces it there.
     const store = wordsDue && this.options.reads.mayBeInStore(reader, due.kinds);
+    this.options.reads.rememberFilesDueOnReturn(reader, files);
     const answer = await this.options.placed(record, { ...due, store }, files, !wordsDue);
     if (typeof answer === "object" && "until" in answer) return { there: answer, filesStay: false };
     const { visit, stays, storeWent } =

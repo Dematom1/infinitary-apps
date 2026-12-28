@@ -1,9 +1,9 @@
 import { type Dirent, readdirSync, rmSync, statSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { speaksRecordRefresh } from "@shared/contractFeatures";
 import { SESSION_COPY_FROM_MAX, type WorkOrderResponse } from "@shared/work";
-import { isCrewSignIn } from "../antigravity/antigravityHomes";
+import { isCrewSignIn, isCrewStore } from "../antigravity/antigravityHomes";
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { moveInside, plainFiles, writeInside } from "../files/noFollow";
 import { dueIn, rewriteOutsideData, textFilesUnder } from "../integrations";
@@ -33,6 +33,20 @@ const RECORD_COPY_LEAVES_STAGED = contractChange("record-copy-leaves-staged");
 
 /** Live copies share at most one start per second; a turn's end always flushes. */
 const LIVE_COPY_MS = 1_000;
+const RETURNING = ".returning";
+
+/** A stopped return can leave private text in staging that was never published as live history. */
+export async function removeInterruptedReturns(crewmatesDir: string): Promise<void> {
+  if (!(await lstat(crewmatesDir).catch(() => undefined))?.isDirectory()) return;
+  const tasks = await readdir(crewmatesDir, { withFileTypes: true });
+  for (const task of tasks) {
+    if (!task.isDirectory()) continue;
+    await rm(join(crewmatesDir, task.name, `sessions${RETURNING}`), {
+      recursive: true,
+      force: true,
+    });
+  }
+}
 
 /** A file of this Mac's copy, with where it ends and the staged skills it belongs to, if any. */
 type HeldFile = { name: string; offset: number; set: string | undefined };
@@ -245,13 +259,13 @@ export class RecordCopy {
 
   /** Stage the returned record so neither a failed copy nor a restart can put due words back in the live record. */
   async copyAgain(prepare?: (incoming: string) => Promise<void>): Promise<void> {
-    const incoming = `${this.dir}.returning`;
+    const incoming = `${this.dir}${RETURNING}`;
     const sessions = join(incoming, "sessions");
     await rm(incoming, { recursive: true, force: true });
     try {
       await new RecordCopy(this.options, sessions).copy();
       await prepare?.(incoming);
-      for (const name of await plainFiles(sessions))
+      for (const name of await plainFiles(sessions, isCrewStore))
         if (!(await moveInside(join(sessions, ...name.split("/")), this.dir, name)))
           throw new Error("its record did not come home whole");
     } finally {

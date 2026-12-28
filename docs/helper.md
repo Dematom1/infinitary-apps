@@ -1386,6 +1386,7 @@ Its parts sit beside it in `src/core/placed/`: what the crew reads of the comput
   On protocol 8.15 or later, the first piece's copy order requests a fresh app-owned record from the live session before the computer reads it, so a Claude client's mid-turn tail does not wait for its minute tick.
   The home omits that request on older computers, which retain the cached-source behavior until updated.
   A file the computer wrote again shorter, after `delete-outside` replaced the words from outside in it, is copied whole instead: into a folder beside the copy, `crewmates/<task>/sessions.whole/`, and renamed over this Mac's file once whole, so the copy never mixes the old words with the new, while the rest of the record is copied on as usual (`RecordCopy.copyWhole`).
+  Returning history is staged and scrubbed in `sessions.returning/` before publication; startup removes staging left by an interrupted return.
 - **Closing.**
   When the record closes the conversation is closed there for good, at once or at that computer's next roster.
 
