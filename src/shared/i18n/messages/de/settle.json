@@ -34,6 +34,11 @@
   "settleBatchInBatch": "in einem Bündellauf",
   "settleBatchLabel": "Sammelprüfung",
   "settleBatchNeverRan": "Dort nie gelaufen: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} Überprüfung ist dort nie gelaufen",
+    "other": "{count} Überprüfungen sind dort nie gelaufen"
+  },
   "settleBatchNeverRanUnknown": "Welche Überprüfungen dort nie gelaufen sind, ist nicht bekannt.",
   "settleBatchOpenRun": "Lauf öffnen",
   "settleBatchPassed": "erfolgreich",

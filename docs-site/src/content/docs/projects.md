@@ -235,7 +235,8 @@ That line also says how many clash with another change or with the branch your w
 Each change's result shows as soon as its own try ends, and stays until its next try ends.
 The counts stay through a restart and after a batch merges: the line then ends with how long ago the check ran, such as **checked 8m ago**, until a new check replaces it.
 While a held batch's checks run again with its fix, that line counts the waiting changes against the run's version, marked **on early run**, and asks no change to rebuild until that run becomes the batch's version; with no such run, it says how many wait for the batch's repair.
-Its details card, from the panel's header button or a batch's row, which opens it on that batch, lists each failed check, the fix and the changes in the batch, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
+Its details card, from the panel's header button or a batch's row, which opens it on that batch, says which check failed first and how many more did, who is fixing it and with which fix, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
+**Checks** and **Changes** fold under it with their counts, and its longer lists show five rows until you ask for the rest.
 
 When your project's checks write its generated files again on a batch (the files its `.gitattributes` marks `linguist-generated`), a change that clashes with the batch only in such files still goes in.
 Those files keep the batch's copy, the batch writes them again, and the batch pull request's description names them.

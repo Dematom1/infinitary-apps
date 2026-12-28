@@ -2169,6 +2169,10 @@
   },
   "settingsProjectsBatchHeldRefused": "Tạm giữ từ {since}: thao tác gộp bị từ chối tại nơi lưu trữ dự án: {detail}",
   "settingsProjectsBatchHeldRules": "Tạm giữ từ {since}: các kiểm tra đã đạt, nhưng một quy tắc tại nơi lưu trữ dự án đang giữ lại, chẳng hạn yêu cầu rà soát. Lô sẽ tự động gộp ngay khi quy tắc đó cho phép.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "other": "Tạm giữ từ {since}: {count} thay đổi đã duyệt đang chờ. Các thay đổi bạn duyệt trong lúc này sẽ xếp hàng phía sau."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Lô đang tạm giữ: bản sửa đang chờ bạn duyệt",
   "settingsProjectsBatchHeldTitleCard": "Lô đang tạm giữ: tác vụ sửa chữa đang chờ bạn trả lời",
   "settingsProjectsBatchHeldTitleNone": "Lô đang tạm giữ: chưa có tác vụ sửa chữa nào đang xử lý",

@@ -46,6 +46,15 @@
   "settleBatchInBatch": "قيد تشغيل الدفعة",
   "settleBatchLabel": "فحص الدفعة",
   "settleBatchNeverRan": "لم تعمل هناك قط: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "zero": "الفحوصات التي لم تعمل هناك قط: {count}",
+    "one": "الفحوصات التي لم تعمل هناك قط: {count}",
+    "two": "الفحوصات التي لم تعمل هناك قط: {count}",
+    "few": "الفحوصات التي لم تعمل هناك قط: {count}",
+    "many": "الفحوصات التي لم تعمل هناك قط: {count}",
+    "other": "الفحوصات التي لم تعمل هناك قط: {count}"
+  },
   "settleBatchNeverRanUnknown": "لا يُعرف أيّ الفحوصات لم تعمل هناك قط.",
   "settleBatchOpenRun": "افتح التشغيل",
   "settleBatchPassed": "نجح",

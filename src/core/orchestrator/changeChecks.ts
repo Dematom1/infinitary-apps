@@ -648,6 +648,7 @@ export class ChangeChecks {
         reason: entry.reason,
         at: entry.at,
         ...(entry.notRun ? { notRun: entry.notRun } : {}),
+        ...(entry.skipped ? { skipped: entry.skipped } : {}),
         ...(entry.number !== undefined
           ? {
               change: this.options
@@ -672,6 +673,7 @@ export class ChangeChecks {
             words: status.words,
             ...(status.link ? { link: status.link } : {}),
             ...(status.leftOut ? { leftOut: true as const } : {}),
+            ...(status.checks ? { checks: status.checks } : {}),
             ...(status.startsAt !== undefined ? { startsAt: status.startsAt } : {}),
           }
         : {}),

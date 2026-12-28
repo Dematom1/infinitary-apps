@@ -12,6 +12,7 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { BATCH_HOLD_WORDS } from "../../src/renderer/src/settings/projectsWords";
 import type { BatchRecord } from "../../src/shared/batches";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { panelCommandId } from "../../src/shared/keyboard";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
@@ -258,7 +259,13 @@ async function launchHeld({
       ],
       hold: refusal?.notCarried
         ? { reason: "checks", head: HEAD, checks: [], detail: refusal.reason, at: now - 4 * 60_000 }
-        : { reason: "checks", head: HEAD, checks: ["unit-tests"], at: now - 4 * 60_000 },
+        : {
+            reason: "checks",
+            head: HEAD,
+            checks: ["unit-tests"],
+            notRun: [],
+            at: now - 4 * 60_000,
+          },
       holds: 1,
       ...(repair ? { repair: "t-repair" } : {}),
     },
@@ -442,18 +449,24 @@ test("the Batches panel shows a held batch, its line and its last day, and point
       await runFromSearch(app, page, panelCommandId(PANEL, "open"));
       const card = shownPanelCardBody(page, PANEL, "details");
       const open = card.locator("[data-batches-details-open]");
-      await expect(open).toContainText(words.batchesPanelFailedNames({ names: "unit-tests" }));
+      await expect(card.locator("[data-batches-details-lead]")).toHaveText(
+        m.uiChecksFailed({ check: "unit-tests" }),
+      );
       // The host's own reading of the batch's checks, once the app's pass read it.
-      // Every word before the read time, which depends on when the pass ran.
-      await expect(open).toContainText(
-        words
-          .batchesPanelChecksFull({ passed: "1", failed: "1", running: "0", time: "@" })
-          .split("@")[0] as string,
+      const checks = open.locator('[data-batches-details-fold="checks"]');
+      await expect(checks.locator('[data-checks-count="failed"]')).toHaveText(
+        m.uiChecksCountFailed({ count: "1" }),
+      );
+      await expect(checks.locator('[data-checks-count="passed"]')).toHaveText(
+        m.uiChecksCountPassed({ count: "1" }),
       );
       await expect(card.locator('[data-batches-finished-row="30"]')).toContainText(
         words.batchesPanelMergedNumber({ number: "30" }),
       );
       await expect(card.locator("[data-batches-details-line]")).toContainText(keys.legend);
+      const changes = open.locator('[data-batches-details-fold="changes"]');
+      await focusOn(changes);
+      await pressKey(changes, "Enter");
       const member = card.locator('[data-batches-stop="member:t-parser"]');
       await expect(member).toHaveText(keys.parser);
       await expect(card.locator('[data-batches-stop="member:t-export"]')).toHaveText(keys.export);

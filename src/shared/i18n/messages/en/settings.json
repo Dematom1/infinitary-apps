@@ -2217,6 +2217,11 @@
   },
   "settingsProjectsBatchHeldRefused": "Held since {since}: the merge was refused where the project lives: {detail}",
   "settingsProjectsBatchHeldRules": "Held since {since}: its checks passed, and a rule where the project lives holds it, such as a required review. It merges by itself once that rule lets it through.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "one": "Held since {since}: one approved change waits. Changes you approve meanwhile wait in line behind it.",
+    "other": "Held since {since}: {count} approved changes wait. Changes you approve meanwhile wait in line behind it."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Batch held: its fix waits for your approval",
   "settingsProjectsBatchHeldTitleCard": "Batch held: its repair waits for your answer",
   "settingsProjectsBatchHeldTitleNone": "Batch held: no repair is working on it",

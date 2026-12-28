@@ -37,6 +37,12 @@
   "settleBatchInBatch": "en una ejecución del lote",
   "settleBatchLabel": "Comprobación del lote",
   "settleBatchNeverRan": "Nunca se ejecutaron allí: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} comprobación nunca se ejecutó allí",
+    "many": "{count} comprobaciones nunca se ejecutaron allí",
+    "other": "{count} comprobaciones nunca se ejecutaron allí"
+  },
   "settleBatchNeverRanUnknown": "No se sabe qué comprobaciones nunca se ejecutaron allí.",
   "settleBatchOpenRun": "Abrir la ejecución",
   "settleBatchPassed": "superada",

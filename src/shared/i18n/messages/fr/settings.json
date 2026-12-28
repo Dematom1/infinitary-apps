@@ -2265,6 +2265,12 @@
   },
   "settingsProjectsBatchHeldRefused": "Retenu depuis {since} : la fusion a été refusée là où le projet est hébergé : {detail}",
   "settingsProjectsBatchHeldRules": "Retenu depuis {since} : ses vérifications ont réussi, mais une règle le retient là où le projet est hébergé, par exemple une revue requise. Il sera fusionné tout seul dès que cette règle le laissera passer.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "one": "Retenu depuis {since} : une modification approuvée attend. Les modifications que vous approuvez entre-temps attendent à la suite.",
+    "many": "Retenu depuis {since} : {count} modifications approuvées attendent. Les modifications que vous approuvez entre-temps attendent à la suite.",
+    "other": "Retenu depuis {since} : {count} modifications approuvées attendent. Les modifications que vous approuvez entre-temps attendent à la suite."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Lot retenu : son correctif attend votre approbation",
   "settingsProjectsBatchHeldTitleCard": "Lot retenu : sa réparation attend votre réponse",
   "settingsProjectsBatchHeldTitleNone": "Lot retenu : aucune réparation n’y travaille",

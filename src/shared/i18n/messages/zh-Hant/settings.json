@@ -2169,6 +2169,10 @@
   },
   "settingsProjectsBatchHeldRefused": "從 {since} 起暫緩：合併在專案所在處遭到拒絕：{detail}",
   "settingsProjectsBatchHeldRules": "從 {since} 起暫緩：檢查已通過，但專案所在處有一條規則擋下它，例如必要的審查。等這條規則放行後，它就會自行合併。",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "other": "從 {since} 起暫緩：有 {count} 項已核准的變更在等待。這段期間你核准的變更會排在它後面。"
+  },
   "settingsProjectsBatchHeldTitleApprove": "批次已暫緩：它的修正在等你核准",
   "settingsProjectsBatchHeldTitleCard": "批次已暫緩：它的修復在等你回答",
   "settingsProjectsBatchHeldTitleNone": "批次已暫緩：沒有修復在處理它",

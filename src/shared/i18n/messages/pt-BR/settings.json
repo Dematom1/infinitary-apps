@@ -2265,6 +2265,12 @@
   },
   "settingsProjectsBatchHeldRefused": "Retido desde as {since}: a mesclagem foi recusada onde o projeto fica: {detail}",
   "settingsProjectsBatchHeldRules": "Retido desde as {since}: as verificações passaram, mas uma regra onde o projeto fica o retém, como uma revisão obrigatória. Ele é mesclado sozinho assim que essa regra permitir.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "one": "Retido desde as {since}: uma alteração aprovada aguarda. As alterações que você aprovar enquanto isso aguardam na fila atrás dele.",
+    "many": "Retido desde as {since}: {count} alterações aprovadas aguardam. As alterações que você aprovar enquanto isso aguardam na fila atrás dele.",
+    "other": "Retido desde as {since}: {count} alterações aprovadas aguardam. As alterações que você aprovar enquanto isso aguardam na fila atrás dele."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Lote retido: a correção aguarda sua aprovação",
   "settingsProjectsBatchHeldTitleCard": "Lote retido: o reparo aguarda sua resposta",
   "settingsProjectsBatchHeldTitleNone": "Lote retido: nenhum reparo está trabalhando nele",

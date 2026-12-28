@@ -2313,6 +2313,13 @@
   },
   "settingsProjectsBatchHeldRefused": "Zadržena od {since}: sloučení bylo odmítnuto tam, kde projekt sídlí: {detail}",
   "settingsProjectsBatchHeldRules": "Zadržena od {since}: její kontroly prošly, ale zadržuje ji pravidlo tam, kde projekt sídlí, například povinné posouzení. Sloučí se sama, jakmile ji to pravidlo pustí.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "one": "Zadržena od {since}: čeká jedna schválená změna. Změny, které mezitím schválíte, čekají ve frontě za ní.",
+    "few": "Zadržena od {since}: čekají {count} schválené změny. Změny, které mezitím schválíte, čekají ve frontě za ní.",
+    "many": "Zadržena od {since}: čeká {count} schválené změny. Změny, které mezitím schválíte, čekají ve frontě za ní.",
+    "other": "Zadržena od {since}: čeká {count} schválených změn. Změny, které mezitím schválíte, čekají ve frontě za ní."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Dávka zadržena: její úprava čeká na vaše schválení",
   "settingsProjectsBatchHeldTitleCard": "Dávka zadržena: její oprava čeká na vaši odpověď",
   "settingsProjectsBatchHeldTitleNone": "Dávka zadržena: žádná oprava na ní nepracuje",

@@ -467,7 +467,7 @@ describe("a held batch's early run with its declared fix", () => {
 
     expect(home.heard.trialFailed).toEqual([{ task: FIX.taskId, failed: ["unit-tests"] }]);
     expect(home.heard.notes).toContainEqual(
-      BATCH_WORDS.trialFailed("meter", "#31", ["unit-tests"]),
+      BATCH_WORDS.trialFailed("meter", "#31", { checks: ["unit-tests"], notRun: [] }),
     );
     expect(home.open()).toMatchObject({ head: held.head, hold: { head: held.head } });
     expect(home.batches.status(REPO, FIX.taskId, FIX.head)).toMatchObject({ kind: "failed" });

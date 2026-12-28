@@ -40,6 +40,13 @@
   "settleBatchInBatch": "v běhu dávky",
   "settleBatchLabel": "Kontrola dávky",
   "settleBatchNeverRan": "Tam nikdy neproběhly: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} kontrola tam nikdy neproběhla",
+    "few": "{count} kontroly tam nikdy neproběhly",
+    "many": "{count} kontroly tam nikdy neproběhlo",
+    "other": "{count} kontrol tam nikdy neproběhlo"
+  },
   "settleBatchNeverRanUnknown": "Není známo, které kontroly tam nikdy neproběhly.",
   "settleBatchOpenRun": "Otevřít běh",
   "settleBatchPassed": "prošla",

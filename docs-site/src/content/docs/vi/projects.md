@@ -235,7 +235,8 @@ Dòng đó cũng cho biết bao nhiêu thay đổi xung đột với một thay 
 Kết quả của mỗi thay đổi hiện ra ngay khi lượt thử của chính nó kết thúc, và được giữ cho đến khi lượt thử tiếp theo của nó kết thúc.
 Các con số vẫn còn sau khi khởi động lại và sau khi một lô được hợp nhất: khi đó dòng này kết thúc bằng việc đã kiểm tra cách đây bao lâu, như **đã kiểm tra 8 phút trước**, cho đến khi một lượt kiểm tra mới thay thế.
 Trong lúc các bước kiểm tra của một lô đang tạm giữ chạy lại với bản sửa của nó, dòng đó đếm các thay đổi đang chờ trên phiên bản của lượt chạy ấy, ghi **trên lượt chạy sớm**, và không yêu cầu thay đổi nào xây dựng lại cho đến khi lượt chạy đó trở thành phiên bản của lô; khi không có lượt chạy như vậy, dòng đó cho biết bao nhiêu thay đổi đang chờ lượt sửa chữa của lô.
-Thẻ chi tiết của bảng, mở từ nút trên đầu bảng hoặc từ hàng của một lô, mở ngay tại lô đó, liệt kê từng bước kiểm tra thất bại, bản sửa và các thay đổi trong lô, cùng cách từng thay đổi đang chờ vừa với lô tiếp theo, kể cả khi được kiểm tra với ảnh chụp của một lô đang tạm giữ mà không trộn công việc đang chờ vào phần sửa chữa của lô đó.
+Thẻ chi tiết của bảng, mở từ nút trên đầu bảng hoặc từ hàng của một lô, mở ngay tại lô đó, cho biết kiểm tra nào thất bại đầu tiên và bao nhiêu kiểm tra nữa sau đó, ai đang sửa và bằng bản sửa nào, cùng cách từng thay đổi đang chờ vừa với lô tiếp theo, kể cả khi được kiểm tra với ảnh chụp của một lô đang tạm giữ mà không trộn công việc đang chờ vào phần sửa chữa của lô đó.
+**Các kiểm tra** và **Thay đổi** được thu gọn bên dưới kèm số lượng, và các danh sách dài hơn chỉ hiện năm hàng cho đến khi bạn xem phần còn lại.
 
 Khi các kiểm tra của dự án bạn viết lại các tệp được sinh ra trên một lô (các tệp mà `.gitattributes` của dự án đánh dấu `linguist-generated`), một thay đổi chỉ xung đột với lô ở những tệp như vậy vẫn được đưa vào.
 Những tệp đó giữ bản của lô, lô viết lại chúng, và phần mô tả của pull request theo lô nêu tên chúng.

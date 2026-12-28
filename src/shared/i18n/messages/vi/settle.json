@@ -31,6 +31,10 @@
   "settleBatchInBatch": "đang chạy theo lô",
   "settleBatchLabel": "Kiểm tra lô",
   "settleBatchNeverRan": "Chưa từng chạy ở đó: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "other": "{count} kiểm tra chưa từng chạy ở đó"
+  },
   "settleBatchNeverRanUnknown": "Không rõ kiểm tra nào chưa từng chạy ở đó.",
   "settleBatchOpenRun": "Mở lượt chạy",
   "settleBatchPassed": "đã đạt",

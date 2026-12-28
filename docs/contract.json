@@ -5126,6 +5126,15 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "skipped": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "firstFailed": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -5648,6 +5657,15 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "notRun": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "firstFailed": {
+                          "type": "string"
                         },
                         "passed": {
                           "type": "boolean",
@@ -6330,6 +6348,15 @@
                                   "type": "string"
                                 }
                               },
+                              "notRun": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "firstFailed": {
+                                "type": "string"
+                              },
                               "passed": {
                                 "type": "boolean",
                                 "const": true
@@ -6489,6 +6516,12 @@
                         }
                       },
                       "notRun": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "skipped": {
                         "type": "array",
                         "items": {
                           "type": "string"
@@ -8671,6 +8704,15 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "skipped": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "firstFailed": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -9193,6 +9235,15 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "notRun": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "firstFailed": {
+                            "type": "string"
                           },
                           "passed": {
                             "type": "boolean",
@@ -9875,6 +9926,15 @@
                                     "type": "string"
                                   }
                                 },
+                                "notRun": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "firstFailed": {
+                                  "type": "string"
+                                },
                                 "passed": {
                                   "type": "boolean",
                                   "const": true
@@ -10034,6 +10094,12 @@
                           }
                         },
                         "notRun": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "skipped": {
                           "type": "array",
                           "items": {
                             "type": "string"
@@ -12611,6 +12677,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "skipped": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -13133,6 +13208,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "notRun": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       },
                       "passed": {
                         "type": "boolean",
@@ -13815,6 +13899,15 @@
                                 "type": "string"
                               }
                             },
+                            "notRun": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "firstFailed": {
+                              "type": "string"
+                            },
                             "passed": {
                               "type": "boolean",
                               "const": true
@@ -13974,6 +14067,12 @@
                       }
                     },
                     "notRun": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "skipped": {
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -16024,6 +16123,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "skipped": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -16546,6 +16654,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "notRun": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       },
                       "passed": {
                         "type": "boolean",
@@ -17228,6 +17345,15 @@
                                 "type": "string"
                               }
                             },
+                            "notRun": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "firstFailed": {
+                              "type": "string"
+                            },
                             "passed": {
                               "type": "boolean",
                               "const": true
@@ -17387,6 +17513,12 @@
                       }
                     },
                     "notRun": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "skipped": {
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -19133,6 +19265,15 @@
                                     "type": "string"
                                   }
                                 },
+                                "cancelled": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "firstFailed": {
+                                  "type": "string"
+                                },
                                 "detail": {
                                   "anyOf": [
                                     {
@@ -19250,6 +19391,11 @@
                                   "maximum": 9007199254740991
                                 },
                                 "failed": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "cancelled": {
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 9007199254740991
@@ -32583,6 +32729,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "skipped": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -33105,6 +33260,15 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "notRun": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "firstFailed": {
+                        "type": "string"
                       },
                       "passed": {
                         "type": "boolean",
@@ -33787,6 +33951,15 @@
                                 "type": "string"
                               }
                             },
+                            "notRun": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "firstFailed": {
+                              "type": "string"
+                            },
                             "passed": {
                               "type": "boolean",
                               "const": true
@@ -33946,6 +34119,12 @@
                       }
                     },
                     "notRun": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "skipped": {
                       "type": "array",
                       "items": {
                         "type": "string"

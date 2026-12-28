@@ -40,6 +40,13 @@
   "settleBatchInBatch": "в прогоне пакета",
   "settleBatchLabel": "Проверка пакета",
   "settleBatchNeverRan": "Там так и не запускались: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} проверка там так и не запускалась",
+    "few": "{count} проверки там так и не запускались",
+    "many": "{count} проверок там так и не запускались",
+    "other": "{count} проверки там так и не запускались"
+  },
   "settleBatchNeverRanUnknown": "Неизвестно, какие проверки там так и не запускались.",
   "settleBatchOpenRun": "Открыть запуск",
   "settleBatchPassed": "пройдена",

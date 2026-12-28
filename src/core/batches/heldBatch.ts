@@ -27,9 +27,9 @@ export function hold(
   if (open.hold?.head === next.head && open.hold.reason === next.reason) {
     // A later reading of the same held version names its checks as they
     // stand now: what failed, and what was cancelled or never finished.
-    const same =
-      JSON.stringify([open.hold.checks, open.hold.notRun ?? null]) ===
-      JSON.stringify([next.checks, next.notRun ?? null]);
+    const said = ({ checks, notRun, skipped, firstFailed }: BatchHold) =>
+      JSON.stringify([checks, notRun ?? null, skipped ?? null, firstFailed ?? null]);
+    const same = said(open.hold) === said(next);
     if (same || next.reason !== "checks") return { record, fresh: false };
     const { at: _at, ...now } = next;
     return {

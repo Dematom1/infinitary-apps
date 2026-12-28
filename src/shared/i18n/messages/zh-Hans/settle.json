@@ -31,6 +31,10 @@
   "settleBatchInBatch": "正在随这批改动运行",
   "settleBatchLabel": "批量检查",
   "settleBatchNeverRan": "在那里从未运行：{checks}。",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "other": "{count} 项检查在那里从未运行"
+  },
   "settleBatchNeverRanUnknown": "不清楚哪些检查在那里从未运行。",
   "settleBatchOpenRun": "打开这次运行",
   "settleBatchPassed": "已通过",

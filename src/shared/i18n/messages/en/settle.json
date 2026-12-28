@@ -34,6 +34,11 @@
   "settleBatchInBatch": "in a batch run",
   "settleBatchLabel": "Batch check",
   "settleBatchNeverRan": "Never ran there: {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} check never ran there",
+    "other": "{count} checks never ran there"
+  },
   "settleBatchNeverRanUnknown": "Which checks never ran there is not known.",
   "settleBatchOpenRun": "Open the run",
   "settleBatchPassed": "passed",

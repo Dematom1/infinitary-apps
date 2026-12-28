@@ -2217,6 +2217,11 @@
   },
   "settingsProjectsBatchHeldRefused": "Seit {since} angehalten: Das Zusammenführen wurde dort, wo das Projekt liegt, abgelehnt: {detail}",
   "settingsProjectsBatchHeldRules": "Seit {since} angehalten: Die Überprüfungen waren erfolgreich, aber eine Regel dort, wo das Projekt liegt, hält das Bündel zurück, zum Beispiel ein erforderliches Review. Es wird von selbst zusammengeführt, sobald diese Regel es durchlässt.",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "one": "Seit {since} angehalten: Eine bestätigte Änderung wartet. Änderungen, die du inzwischen bestätigst, warten dahinter in der Reihe.",
+    "other": "Seit {since} angehalten: {count} bestätigte Änderungen warten. Änderungen, die du inzwischen bestätigst, warten dahinter in der Reihe."
+  },
   "settingsProjectsBatchHeldTitleApprove": "Bündel angehalten: Die Korrektur wartet auf deine Bestätigung",
   "settingsProjectsBatchHeldTitleCard": "Bündel angehalten: Die Reparatur wartet auf deine Antwort",
   "settingsProjectsBatchHeldTitleNone": "Bündel angehalten: Keine Reparatur arbeitet daran",

@@ -37,6 +37,12 @@
   "settleBatchInBatch": "dans une exécution groupée",
   "settleBatchLabel": "Vérification groupée",
   "settleBatchNeverRan": "Jamais exécutées là-bas : {checks}.",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "one": "{count} vérification n’a jamais été exécutée là-bas",
+    "many": "{count} vérifications n’ont jamais été exécutées là-bas",
+    "other": "{count} vérifications n’ont jamais été exécutées là-bas"
+  },
   "settleBatchNeverRanUnknown": "On ne sait pas quelles vérifications n’ont jamais été exécutées là-bas.",
   "settleBatchOpenRun": "Ouvrir l’exécution",
   "settleBatchPassed": "réussie",

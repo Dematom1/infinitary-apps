@@ -2169,6 +2169,10 @@
   },
   "settingsProjectsBatchHeldRefused": "{since} から保留中：プロジェクトの保管先でマージが拒否されました：{detail}",
   "settingsProjectsBatchHeldRules": "{since} から保留中：チェックには合格しましたが、プロジェクトの保管先のルール（必須のレビューなど）により保留されています。そのルールが許可すると、自動でマージされます。",
+  "settingsProjectsBatchHeldSince": {
+    "plural": "count",
+    "other": "{since} から保留中：承認済みの変更{count}件が待機しています。その間に承認した変更は、その後ろに並びます。"
+  },
   "settingsProjectsBatchHeldTitleApprove": "一括プルリクエストを保留中：修正があなたの承認を待っています",
   "settingsProjectsBatchHeldTitleCard": "一括プルリクエストを保留中：修復があなたの回答を待っています",
   "settingsProjectsBatchHeldTitleNone": "一括プルリクエストを保留中：修復は行われていません",

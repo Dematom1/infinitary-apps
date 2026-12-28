@@ -31,6 +31,10 @@
   "settleBatchInBatch": "一括プルリクエストで実行中",
   "settleBatchLabel": "一括チェック",
   "settleBatchNeverRan": "そこで一度も実行されなかったチェック：{checks}。",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "other": "そこで一度も実行されなかったチェックが{count}件あります"
+  },
   "settleBatchNeverRanUnknown": "そこで一度も実行されなかったチェックは不明です。",
   "settleBatchOpenRun": "実行を開く",
   "settleBatchPassed": "合格",

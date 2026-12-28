@@ -31,6 +31,10 @@
   "settleBatchInBatch": "正在隨批次執行",
   "settleBatchLabel": "批次檢查",
   "settleBatchNeverRan": "在那裡從未執行：{checks}。",
+  "settleBatchNeverRanCount": {
+    "plural": "count",
+    "other": "{count} 項檢查在那裡從未執行"
+  },
   "settleBatchNeverRanUnknown": "不清楚哪些檢查在那裡從未執行。",
   "settleBatchOpenRun": "開啟這次執行",
   "settleBatchPassed": "已通過",

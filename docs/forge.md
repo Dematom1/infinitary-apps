@@ -3055,6 +3055,7 @@ Evidence: `src/core/batches/batches.unmerged.test.ts` (each failed try logged an
 ### A held batch
 
 A batch holds when one of its checks fails, when the project allows no merge that keeps its commits, or when the host refuses the merge (`BatchHold`, reasons `checks` and `merge-way`).
+Its `checks` name every check that did not pass, the failed ones first in the order they ended and then the cancelled ones, and a rerun must cover each of them; `notRun` says which were cancelled, and `firstFailed` names the one that failed first where the host gives every failed check's end time (`heldChecks`, `src/core/batches/redChecks.ts`).
 It also holds, with the reason `rules`, when its checks passed and the host still reads its pull request as blocked by a rule of the default branch, such as a required review or signed commits.
 The app sends no merge against that reading, says so once in the feed, on each change's merge card and in Settings, and wakes no repair; the hold ends by itself on the pass that reads the pull request as mergeable.
 The commits the app combines carry no signature, so under a rule that requires signed commits every batch holds, of one or of several, until that rule is lifted; choosing batched pull requests does not read that rule, so such a project is one to leave on pull requests.
@@ -3415,7 +3416,8 @@ Where no approval covers that version, the crewmate shows a new merge card.
 Each approval that covers the version sent back keeps the send-back (`MergeAuthorization.sentBack`, `recordSentBack`), and its kept merge does not rest ("A requested merge") until a repair it accepts after the send-back.
 Where a transferable approval already covered a newer version when the send-back came, as when a held batch still carried the older one, the crewmate's wake says so; once the sent-back checks pass there, the crewmate declares that newer version with `conflictRepair` from it to itself, impact none, which answers the send-back and puts it back in line with no card (`declareMergeRepair`).
 Evidence: `sendBackRest.bounded.test.ts` (every sequence of up to four repairs, send-backs and answers through the host's own record writes and declaration) and `ownBatches.test.ts` (a send-back of a version the approval already moved past).
-The app keeps every send-back of an open task's change on the project's batch record (`BatchSendBack`, `sentBack`): the version, its title, the reason, the batch's pull request, the batch's failed checks, and the checks that never ran to an end there - cancelled, skipped or unfinished, as the hold last read them (`BatchHold.notRun`).
+The app keeps every send-back of an open task's change on the project's batch record (`BatchSendBack`, `sentBack`): the version, its title, the reason, the batch's pull request, the batch's failed checks, and the checks that never ran to an end there - cancelled, skipped or unfinished, as the hold last read them (`BatchHold.notRun`), with the skipped ones named again in `skipped`.
+A check that failed in one run and was cancelled in another counts as failed and is in neither list.
 The hold reads those from the host's own facts: a manual job nobody started and a job allowed to fail that was cancelled count, while one allowed to fail that failed ran, and GitHub's row for a whole unfinished workflow run names no check.
 Where no such list was kept - the host could read the checks only in part, or the batch was held for something other than its checks, such as a refused merge - the hold and the send-back carry none, and the wake and the merge card say which checks never ran is not known, without naming why.
 Closing the task drops them.
@@ -3502,8 +3504,8 @@ Its first words are bright unless the crew has the hold, and its left-out count 
 A merging batch whose host failed a merge takes the warn color on its dot, and its details card says "Checks passed; merging since" a time, how many merges failed and the host's words for the last, though the app keeps trying (`stateFull`, `toneOf` in the panel's `words.ts`).
 Open, it shows:
 
-- the open batch: a dot for its state, its number and size, and beside them the collapsed header's own words for what is happening and how long ("checking 49m", "repairing 14m", "needs you 14m"), for a hold a sentence saying who has it ("A held batch") with the repair's key as a button and its latest report line, its checks as a bar with how many passed, failed and running ("72 passed · 2 failed · 9 running") only while a check at its version or its early run's commit runs (a new batch, a rerun of the failed jobs, the early run with a fix, or checks still finishing after the first failure; failed checks are red in the bar and its count, the bar's failed part at least 3 pixels wide), Review the fix or Open its card while the repair waits on a card of the captain's (bringing that card forward through `point.showCard`), and Open in Settings while Settings holds the captain's next step: a setting, a rule, no repair or nothing moving it.
-  It names no failed check, no fix and no member: a held batch whose checks all ended shows no bar, since a bar that cannot move shows no progress, and the details card lists each failed check by its whole name, the declared fixes, the early run with a fix and how it stands (`fixRun`) and every member;
+- the open batch: a dot for its state, its number and size, and beside them the collapsed header's own words for what is happening and how long ("checking 49m", "repairing 14m", "needs you 14m"), for a hold a sentence saying who has it ("A held batch") with the repair's key as a button and its latest report line, its checks as a bar with how many passed, failed, were cancelled and run ("72 passed · 2 failed · 61 cancelled · 9 running"; a skipped check counts nowhere, and a reading that cannot tell failed from cancelled says how many did not pass) only while a check at its version or its early run's commit runs (a new batch, a rerun of the failed jobs, the early run with a fix, or checks still finishing after the first failure; failed checks are red in the bar and its count, the bar's failed part at least 3 pixels wide), Review the fix or Open its card while the repair waits on a card of the captain's (bringing that card forward through `point.showCard`), and Open in Settings while Settings holds the captain's next step: a setting, a rule, no repair or nothing moving it.
+  It names no failed check, no fix and no member: a held batch whose checks all ended shows no bar, since a bar that cannot move shows no progress, and the details card names the check that failed first and folds the rest;
 - one row for the changes waiting,
   with why they wait beside it,
   and under it one counts line (`practiceSummary`) whose parts add up to the changes waiting:
@@ -3551,7 +3553,7 @@ Open, it shows:
   or once approved again (`waitCells`),
   and nothing for one that can’t join,
   whose reason says what it needs;
-- a row for each change left out,
+- a row for each change left out, the first five and then Show N more,
   ending with its next step and who has it,
   in one rule the panel and its details card share (`leftOutNext`,
   `src/shared/batchNextStep.ts`;
@@ -3580,10 +3582,26 @@ Open, it shows:
 The repair's key and a left-out row open their task, and resting on a left-out row peeks at it; a left-out row whose task waits on a card of the captain's brings that card forward instead (`point.showCard`).
 Open in Settings opens the held batch in Settings → Projects with focus on it; the details card offers Open in Settings for every hold.
 Its rows, the repair's key and its controls are one Tab stop, inside which the arrows, Home and End move; the Last day toggle is a second Tab stop, and F6 reaches the panel as any panel.
-Its header button and the command Show your batches put up its wide details card (`cards/details.tsx`), the same groups in full words - the state with its time, who has a hold, the checks counts and when they were read, each failed check, the declared fixes and the fix its checks run with before approval, every member, a table of the changes waiting (change, state, joins) under the counts line and the practice snapshot it was checked on, a table of the changes left out (change, next step, why) - and a table of the last day's batches: batch, changes, formed, ended, how long it took and times held.
-A batch's row puts up the same card on that batch: the open batch's row marks its group and makes its first change the card's roving stop, and a Last day row scrolls its batch's row in the table into view, marks it and makes it the card's roving stop (`BatchFocus` in its `words.ts`, handed as the card's data).
+Its header button and the command Show your batches put up its wide details card (`cards/details.tsx`), which says first what a person came for and folds or cuts short everything long:
+
+- the open batch: its number, its state and how long, then one line on why it is held (`checksLead`, `src/shared/checkListWords.ts`): the check that failed first and how many more failed after it, that the other checks still run, that no check failed and how many were cancelled, or only how many failed or did not pass where the host does not say which was first.
+  It never says a cancelled check was harmless.
+  Under it stand who has the hold, the repair's latest line in at most two lines, the bar and its counts while checks run, and the early run with a fix;
+- Checks, a fold that counts failed, cancelled, passed and running checks apart and opens to the ones that did not pass (`CheckList`, `src/renderer/src/design/panel/CheckList.tsx`): the failed ones, then the cancelled ones under "Cancelled before they finished".
+  Each name drops the words every name repeats and keeps its last part (`shortCheckNames`, `src/shared/checkNames.ts`), with the whole name on rest.
+  Up to five names take a row each; more are grouped by the words before their brackets, the largest group first, and a group opens to its checks (`checkKinds`);
+- Changes, a fold that counts the batch's changes and opens to them;
+- a table of the changes waiting (change, state, joins), its counts line beside the heading;
+- the changes left out, each with its next step and its reason in two lines, with Show the whole reason where it is longer;
+- the last day's batches, newest first, each a fold that counts its changes and opens to them, when it formed and ended, how long it took and times held.
+
+Waiting, left out and the last day each show five rows and then Show N more.
+Narrower than 560 pixels, as on a phone, a waiting change's row stacks its facts on lines of their own.
+Each red check shows once, as failed or as cancelled, and one that did both shows as failed (`redChecks`, `src/core/batches/redChecks.bounded.test.ts`).
+Settings → Projects, a merge card's Batch check and the Activity line name a batch's checks by the same functions; what a crewmate or the first mate is told names every check whole.
+A batch's row puts up the same card on that batch: the open batch's row marks its group and makes its first control the card's stop, and a Last day row opens its batch in the list, scrolls it into view, marks it and makes it the card's stop (`BatchFocus` in its `words.ts`, handed as the card's data).
 The waiting row, the header button and Show your batches open it unmarked.
-The card's tasks and its Last day rows are one Tab stop with the arrows inside, and F6 into the card lands on that stop, the marked batch when the card opened on one.
+Every fold and Show more button in the card is a Tab stop that Enter or Space presses, with focus kept; its tasks are one more stop, the arrows move through tasks and folds alike, and F6 into the card lands on the current one, the marked batch when the card opened on one.
 A card page born again when the captain pages back keeps its mark and its stop without moving focus again (`card.keep`).
 The panel has no link to the batch's pull request, since a panel's frame opens no links; Open in Settings reaches the button that opens it.
 
@@ -3625,6 +3643,8 @@ the browser test `tests/browser/batches-details-focus.test.tsx`,
 which presses a batch's row and reads where the card opens,
 the browser test `tests/browser/batches-details-waiting-table.test.tsx`,
 which reads each waiting change's state and when it joins under their headings at the wide card's width,
+the browser tests `tests/browser/batches-details-checks.test.tsx` and `batches-details-lists.test.tsx`,
+which draw a real held batch's 63 red checks and long lists and open them by keys,
 and the journeys `tests/e2e/batch-panel-restart.spec.ts` (the counts through an app restart,
 with their age),
 `tests/e2e/batch-start-from-fit.spec.ts` (each change's result while git holds the next try),
