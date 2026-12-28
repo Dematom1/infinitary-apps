@@ -1,6 +1,7 @@
 package com.getinfinitary.app.journeys
 
 import android.graphics.Point
+import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -70,15 +71,14 @@ class CardsEndJourney : CardLayoutJourney() {
         val end = restingLine() ?: return listOf("$step: the last line is out of sight at the end\n${dump()}")
         fun left(line: Int?) = line?.let { (it - end) / density }
         fun nearEnd(): Boolean = left(lastLine())?.let { it < NEAR_END } ?: false
-        var away = false
         /**
-         * Whether the gesture brought the bars back. Near the card's top they stand until the words have moved further than
-         * the bar's own room, and a swipe after an overscroll can be spent releasing its stretch, so bars that never left
-         * count only near the end. The line's presence alone cannot say that: the page can report it from below the screen.
+         * Drags slowly from the card's top until the bars have stepped aside, and answers whether they did. Near the top
+         * they stand until the words have moved further than the bar's own room, and a swipe from there can stop short of
+         * the end with the bars never gone, so only bars that were away first can be told to have come back.
          */
-        fun returned(): Boolean {
-            if (!barBack()) { away = true; return false }
-            return away || nearEnd()
+        fun stepsAside(x: Int, area: Rect): Boolean {
+            settle(card, up = false)
+            return (0 until 8).any { drag(x, area, area.height() / 4); !barBack() }
         }
         /** What a rest with the bars back must hold. */
         fun standsWhole(gesture: String) {
@@ -89,17 +89,15 @@ class CardsEndJourney : CardLayoutJourney() {
             if (!pressableTag(card, "note-done")) say("after $gesture the button is cut")
         }
 
-        settle(card, up = false)
         val area = scroller(frame(card) ?: return listOf("$step: no frame for ${card.title}\n${dump()}")).visibleBounds
         val x = area.left + dp(8f).toInt()
         // The row rides back in over about the last 80 dp; drags of 34 rest inside that stretch at least once. Each holds
         // still before the lift, so no fling moves the words after it.
+        if (!stepsAside(x, area)) return problems + "$step: slow drags never moved the bars aside\n${dump()}"
         var ended = false
         for (attempt in 0 until 60) {
-            val travel = if (nearEnd()) dp(34f).toInt() else area.height() / 4
-            val from = area.centerY() + travel / 2
-            device.swipe(arrayOf(Point(x, from), Point(x, from - travel), Point(x, from - travel)), 40)
-            ended = returned()
+            drag(x, area, if (nearEnd()) dp(34f).toInt() else area.height() / 4)
+            ended = barBack()
             if (ended) break
             val left = left(lastLine())
             if (left != null && left < 65f) say("a slow drag rested $left dp short of the end with the bars away")
@@ -107,19 +105,24 @@ class CardsEndJourney : CardLayoutJourney() {
         if (ended) standsWhole("a slow drag") else say("slow drags never brought the bars back")
         picture("card-end $step slowly")
 
-        settle(card, up = false)
+        if (!stepsAside(x, area)) return problems + "$step: slow drags never moved the bars aside again\n${dump()}"
         // The bars come back only at the end, so the first swipe after which they stand is the one that ran into it: a touch
         // after that one would put the words right and hide a slip.
         ended = false
-        away = false
         for (attempt in 0 until 12) {
             device.swipe(x, area.top + area.height() * 4 / 5, x, area.top + area.height() / 5, FAST_STEPS)
-            ended = returned()
+            ended = barBack()
             if (ended) break
         }
         if (ended) standsWhole("a fast swipe") else say("fast swipes never brought the bars back")
         picture("card-end $step fast")
         return problems
+    }
+
+    /** Holds still before the lift, so no fling moves the words after it. */
+    private fun drag(x: Int, area: Rect, travel: Int) {
+        val from = area.centerY() + travel / 2
+        device.swipe(arrayOf(Point(x, from), Point(x, from - travel), Point(x, from - travel)), 40)
     }
 
     private companion object {

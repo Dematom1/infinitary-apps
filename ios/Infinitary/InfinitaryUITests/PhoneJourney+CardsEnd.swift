@@ -50,12 +50,16 @@ extension PhoneJourney {
             waitForSteadyTarget(scroll)
             return tabs.exists
         }
-        var away = false
-        // Near the card's top the bars stand until the words have moved further than the bar's own room, so bars that
-        // never left count only near the end.
-        let returned = { () -> Bool in
-            guard barsBack() else { away = true; return false }
-            return away || left() < 150
+        /// Drags slowly from the card's top until the bars have stepped aside, and answers whether they did. Near the top
+        /// they stand until the words have moved further than the bar's own room, and a swipe from there can stop short of
+        /// the end with the bars never gone, so only bars that were away first can be told to have come back.
+        let stepsAside = { () -> Bool in
+            self.settleCardScroll(scroll, body: body, up: false)
+            for _ in 0..<8 {
+                self.dragInCardMargin(scroll, from: scroll.frame.minY + scroll.frame.height * 0.8, by: -scroll.frame.height / 4, speed: 300)
+                if !barsBack() { return true }
+            }
+            return false
         }
         /// What a rest with the bars back must hold.
         let standsWhole = { (gesture: String) in
@@ -66,7 +70,7 @@ extension PhoneJourney {
             }
         }
 
-        settleCardScroll(scroll, body: body, up: false)
+        guard stepsAside() else { return problems + ["\(step): slow drags never moved the bars aside\n\(app.debugDescription)"] }
         // The row rides back in over about the last 90 points; drags of 34 rest inside that stretch at least once.
         var ended = false
         for _ in 0..<30 where !ended {
@@ -74,23 +78,22 @@ extension PhoneJourney {
             dragInCardMargin(scroll, from: scroll.frame.minY + scroll.frame.height * 0.8,
                              by: near ? -34 : -min(left() - 110, scroll.frame.height * 0.6),
                              speed: near ? phoneNoGlideSpeed : left() > 700 ? 300 : 60)
-            ended = returned()
+            ended = barsBack()
             if !ended && left() < 75 { say("a slow drag rested \(left()) points short of the end with the bars away") }
         }
         if ended { standsWhole("a slow drag") } else { say("slow drags never brought the bars back") }
         picture("card-end \(step), slowly")
 
-        settleCardScroll(scroll, body: body, up: false)
+        guard stepsAside() else { return problems + ["\(step): slow drags never moved the bars aside again\n\(app.debugDescription)"] }
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: scroll.frame.minX + 8, dy: scroll.frame.minY + scroll.frame.height * 0.8))
         // The bars come back only at the end, so the first swipe after which they stand is the one that ran into it: a
         // touch after that one would put the words right and hide a slip.
         ended = false
-        away = false
         for _ in 0..<10 where !ended {
             start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -scroll.frame.height * 0.6)),
                         withVelocity: XCUIGestureVelocity(rawValue: 3500), thenHoldForDuration: 0)
-            ended = returned()
+            ended = barsBack()
         }
         if ended { standsWhole("a fast swipe") } else { say("fast swipes never brought the bars back") }
         picture("card-end \(step), fast")
