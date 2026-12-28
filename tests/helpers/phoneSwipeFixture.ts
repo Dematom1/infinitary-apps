@@ -676,6 +676,9 @@ function rewriteSwipeStrip(core: Core): Record<string, string> {
   return { arrival: strip.arrival };
 }
 
+/** The tall card is seeded once for each place its question opens from, each time as a card of its own. */
+let tallBuoys = 0;
+
 /** One merge card whose Discard asks first. `key` names its task and card, which a home seeds once. */
 async function seedSwipeDiscardFixture(
   core: Core,
@@ -731,7 +734,7 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
       { length: 6 },
       (_, at) => `<p>Buoy ${at + 1} stands outside the channel, as the harbour office asked.</p>`,
     );
-    return await seedSwipeDiscardFixture(core, "tall-buoy", marks.join(""));
+    return await seedSwipeDiscardFixture(core, `tall-buoy-${++tallBuoys}`, marks.join(""));
   }
   if (route === "POST swipe-strip-fixture") return await seedSwipeStripFixture(core);
   if (route === "POST swipe-strip-rewrite") return rewriteSwipeStrip(core);
