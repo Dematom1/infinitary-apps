@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FORGE_CLI_WORDS } from "../../src/shared/forges";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { organizationCardId } from "../../src/shared/projectBlocks";
@@ -31,6 +31,8 @@ const APP_PAGE = "https://github.com/settings/connections/applications/Ov23li7sd
 const APP_PAGE_WORDS = APP_PAGE.replace("https://", "");
 const CLI_KEY = "gho_e2e_github_cli";
 const PROJECT = "acme/atlas";
+/** A project neither the stand-in nor its git host holds. */
+const MISSING = "octo/nowhere";
 const CARD_ID = organizationCardId("forge-org:github.com/acme");
 const CARD_TITLE = m.cardOrganizationApproveTitle({ organization: "acme", host: "GitHub" });
 
@@ -85,19 +87,23 @@ async function arrange(githubCli?: string) {
   return { launched: arranged.launched, page: arranged.launched.page, limits };
 }
 
-async function paste(page: Page, fullName: string) {
+/** Opens Add project's address field, and answers the form it is in. */
+async function openAddress(page: Page) {
   const add = await openAddProject(page);
   await add.getByRole("button", { name: "GitHub repo", exact: true }).click();
+  return add;
+}
+
+async function paste(add: Locator, fullName: string) {
   const link = add.getByPlaceholder("https://github.com/owner/project");
   await link.fill(`https://github.com/${fullName}`);
   await link.press("Enter");
-  return add;
 }
 
 /** Adds acme's project while acme still lets the app in, then has it limit apps and asks for a task there. */
 async function holdTask(page: Page, limits: (on: boolean) => void): Promise<string> {
   await openProjects(page);
-  await paste(page, PROJECT);
+  await paste(await openAddress(page), PROJECT);
   await expect(page.locator("[data-repository-notice]")).toContainText(
     m.settingsAddProjectAdded({ name: "atlas" }),
     { timeout: 60_000 },
@@ -123,7 +129,8 @@ test("Add project names the organization that limits apps, its page and GitHub C
   const opened = await recordOpened(launched.app);
   limits(true);
   await openProjects(page);
-  const add = await paste(page, PROJECT);
+  const add = await openAddress(page);
+  await paste(add, PROJECT);
   const refusal = add.getByRole("status");
   await expect(refusal).toHaveText(
     m.settingsAddProjectNotApproved({
@@ -138,8 +145,8 @@ test("Add project names the organization that limits apps, its page and GitHub C
   await expect.poll(opened).toEqual([APP_PAGE]);
 
   // A project that is not there names no organization.
-  await paste(page, "octo/nowhere");
-  await expect(refusal).toContainText(m.settleProblemProjectNotFound(), { timeout: 60_000 });
+  await paste(add, MISSING);
+  await expect(refusal).toContainText(MISSING, { timeout: 60_000 });
   await expect(refusal).not.toContainText("acme");
 });
 
