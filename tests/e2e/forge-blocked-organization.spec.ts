@@ -8,6 +8,7 @@ import { arrangeSignin, codeOf, openProjects, section, send } from "./forgeSigni
 import { gitToken, hostedRepository, standInGitHubCli } from "./forgeStandIns";
 import { cardBody } from "./frames";
 import { GITHUB_STUB_KEY, type GitHubStub } from "./githubStub";
+import { leaveSettings } from "./handoverCards";
 import type { LaunchedApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { recordOpened } from "./openedPages";
@@ -108,7 +109,7 @@ async function holdTask(page: Page, limits: (on: boolean) => void): Promise<stri
     m.settingsAddProjectAdded({ name: "atlas" }),
     { timeout: 60_000 },
   );
-  await page.keyboard.press("Escape");
+  await leaveSettings(page);
   limits(true);
   const title = "check atlas";
   await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
