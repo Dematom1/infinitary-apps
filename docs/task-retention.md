@@ -616,6 +616,7 @@ A file from outside saved into a task's hand-over folder, such as a Gmail attach
 On a computer that runs work the pass names the due files in `inf:session:delete-outside`'s `files`, and that computer removes them first, whatever its conversation is doing.
 The pass records due names without changing the old hand-over folder a move left here.
 Before a move reuses that folder, it removes those old files and checks the files it will use against the current retention dates.
+If the task instead closes, the first mate excludes those files when moving home leftovers into Kept working files and forgets their names once its hand-over folder goes.
 A file that cannot be removed, such as one open in another program on Windows,
 holds up none of the conversation's words, on either computer:
 it keeps its name in the ledger,

@@ -59,6 +59,20 @@ export function savedWorkPage(db: AppDatabase, after: number, limit: number): Sa
   };
 }
 
+/** Only tasks that can have been bringing back a record when the app stopped. */
+export function tasksWithPendingAwayCopies(db: AppDatabase): string[] {
+  const rows = db
+    .prepare(
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT p.task_id AS taskId FROM task_placement_requests p INDEXED BY task_placement_requests_away_copies
+     WHERE json_type(p.value_json, '$.away_copies') = 'array'
+       AND EXISTS (SELECT 1 FROM json_each(p.value_json, '$.away_copies') copy
+                   WHERE json_extract(copy.value, '$.kept.removed') IS NULL)`,
+    )
+    .all() as { taskId: string }[];
+  return rows.map(({ taskId }) => taskId);
+}
+
 /** A closed task whose working copy went with no save on its record, though part of its history was folded. */
 export type LostSave = { taskId: string; repoId: string | null; closedAt: number };
 

@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { HANDOVER_FILE_NAME } from "@shared/work";
 import { z } from "zod";
+import { kindAt } from "../files/noFollow";
 
 /**
  * Where fenced words from outside went, and when (INF-952;
@@ -286,13 +288,24 @@ export class OutsideReads {
   }
 
   filesDueOnReturn(reader: string): readonly string[] {
-    return Object.hasOwn(this.state.returnFiles, reader) ? this.state.returnFiles[reader] : [];
+    return Object.hasOwn(this.state.returnFiles, reader)
+      ? (this.state.returnFiles[reader] ?? []).filter((file) => HANDOVER_FILE_NAME.test(file))
+      : [];
   }
 
   /** Record the old home copies before asking a worker: a lost reply can still mean it deleted its files. */
-  rememberFilesDueOnReturn(reader: string, files: readonly string[]): void {
+  async rememberFilesDueOnReturn(
+    reader: string,
+    dir: string,
+    files: readonly string[],
+  ): Promise<void> {
+    if (!files.length || (await kindAt(dir)) !== "folder") return;
+    const standing = [];
+    for (const file of new Set(files))
+      if (HANDOVER_FILE_NAME.test(file) && (await kindAt(join(dir, file))) === "file")
+        standing.push(file);
     const kept = this.filesDueOnReturn(reader);
-    const due = [...new Set([...kept, ...files])];
+    const due = [...new Set([...kept, ...standing])];
     if (due.length === kept.length) return;
     this.state.returnFiles[reader] = due;
     this.write();

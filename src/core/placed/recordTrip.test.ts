@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { SESSION_COPY_FROM_MAX, type WorkOrderRequest, type WorkOrderResponse } from "@shared/work";
 import { PLACED_COPY_CHUNK_BYTES } from "@shared/workIdentity";
@@ -118,10 +119,26 @@ it("keeps the live Antigravity store when an earlier worker sends its own", asyn
 });
 
 /** INF-20701: an interrupted return cannot leave an unswept second copy in a live task folder. */
-it("clears abandoned return staging at startup without touching session records", async () => {
+it("continues clearing interrupted returns if a worker's earlier copy cannot be removed", async () => {
   const root = scratchDir("record-return-boot-");
-  writeFiles(root, [`${TASK}/sessions.returning/sessions/s1.jsonl`, `${TASK}/sessions/s1.jsonl`]);
-  await removeInterruptedReturns(root);
+  const refused = "message-draft";
+  writeFiles(root, [
+    `${refused}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions/s1.jsonl`,
+  ]);
+  const blocked = join(root, refused, "sessions.returning");
+  const failures: unknown[] = [];
+  await removeInterruptedReturns(
+    [join(root, refused, "sessions"), join(root, TASK, "sessions")],
+    (error) => failures.push(error),
+    async (path) => {
+      if (path === blocked) throw Object.assign(new Error("file in use"), { code: "EBUSY" });
+      await rm(path, { recursive: true, force: true });
+    },
+  );
+  expect(failures).toHaveLength(1);
+  expect(existsSync(blocked)).toBe(true);
   expect(existsSync(join(root, TASK, "sessions.returning"))).toBe(false);
   expect(readFileSync(join(root, TASK, "sessions/s1.jsonl"), "utf8")).toBe(
     `content of ${TASK}/sessions/s1.jsonl\n`,

@@ -317,23 +317,20 @@ export class SavedOutsideData {
 
   /** Clean the old home folder before it is reused, without dropping a newer save from a reachable worker. */
   prepareReturnedFiles<T>(taskId: string, restore: () => Promise<T>): Promise<T> {
-    return this.queue(async () => {
-      const { reads } = this.options;
-      const remove = async (files: readonly string[]) => {
-        const stays = await removeSavedFiles(this.handedOverTo(taskId), files);
-        if (stays.length)
-          throw new Error("a due hand-over file could not be removed", { cause: stays[0]?.error });
-      };
-      await remove(reads.filesDueOnReturn(taskId));
-      const result = await restore();
-      const cutoff = this.cutoff();
-      if (cutoff !== undefined) {
-        const due = reads.dueFiles(taskId, cutoff, this.cutoffs());
-        await remove(due);
-      }
-      reads.clearFilesDueOnReturn(taskId);
-      return result;
-    });
+    return this.queue(() =>
+      prepareReturnedHandover(
+        this.options.reads,
+        taskId,
+        this.handedOverTo(taskId),
+        restore,
+        () => {
+          const cutoff = this.cutoff();
+          return cutoff === undefined
+            ? []
+            : this.options.reads.dueFiles(taskId, cutoff, this.cutoffs());
+        },
+      ),
+    );
   }
 
   /** One pass at a time: a delete waits for a sweep under way, and the other way round. */
@@ -455,7 +452,7 @@ export class SavedOutsideData {
     }
     // Its conversation is on the computer that runs it: that computer replaces it there.
     const store = wordsDue && this.options.reads.mayBeInStore(reader, due.kinds);
-    this.options.reads.rememberFilesDueOnReturn(reader, files);
+    await this.options.reads.rememberFilesDueOnReturn(reader, this.handedOverTo(record.id), files);
     const answer = await this.options.placed(record, { ...due, store }, files, !wordsDue);
     if (typeof answer === "object" && "until" in answer) return { there: answer, filesStay: false };
     const { visit, stays, storeWent } =
@@ -581,7 +578,15 @@ export class SavedOutsideData {
   private async withLeftHere(there: Exclude<Visit, "gone">, visiting: Visiting): Promise<Visit> {
     const { kinds, legacy } = visiting.due;
     const rule = dueRule(kinds);
-    const { due, unread } = await dueAmong(await this.outputsHere(visiting), rule, legacy);
+    const { due, unread, named } = await dueAmong(await this.outputsHere(visiting), rule, legacy);
+    const { reader } = visiting;
+    const { reads } = this.options;
+    const listed = new Set(reads.filesOf(reader).map(({ file }) => file));
+    await reads.rememberFilesDueOnReturn(
+      reader,
+      this.handedOverTo(reader),
+      named.filter((file) => !listed.has(file)),
+    );
     const written = due.length > 0 ? await writeDue(due, rule, legacy) : undefined;
     if (unread.length > 0) throw new Error(unread.join("; "));
     if (written && !written.finished) return typeof there === "string" ? "waiting" : there;
@@ -617,4 +622,24 @@ export class SavedOutsideData {
     for (const id of ids) files.push(...claude.filesOf(id));
     return files;
   }
+}
+
+/** A newer file unpacked from a reachable worker wins over the old home copy, but must still be within its own days. */
+export async function prepareReturnedHandover<T>(
+  reads: OutsideReads,
+  taskId: string,
+  dir: string,
+  restore: () => Promise<T>,
+  dueNow: () => readonly string[],
+): Promise<T> {
+  const remove = async (files: readonly string[]) => {
+    const stays = await removeSavedFiles(dir, files);
+    if (stays.length)
+      throw new Error("a due hand-over file could not be removed", { cause: stays[0]?.error });
+  };
+  await remove(reads.filesDueOnReturn(taskId));
+  const result = await restore();
+  await remove(dueNow());
+  reads.clearFilesDueOnReturn(taskId);
+  return result;
 }

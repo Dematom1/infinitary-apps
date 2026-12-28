@@ -1,11 +1,11 @@
 import { type Dirent, readdirSync, rmSync, statSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { rm } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { speaksRecordRefresh } from "@shared/contractFeatures";
 import { SESSION_COPY_FROM_MAX, type WorkOrderResponse } from "@shared/work";
 import { isCrewSignIn, isCrewStore } from "../antigravity/antigravityHomes";
 import { contractChange, listsChange } from "../connection/contractChanges";
-import { moveInside, plainFiles, writeInside } from "../files/noFollow";
+import { kindAt, moveInside, plainFiles, writeInside } from "../files/noFollow";
 import { dueIn, rewriteOutsideData, textFilesUnder } from "../integrations";
 import { errorText } from "../personal/errorText";
 import { lstat } from "../plainFs";
@@ -36,15 +36,18 @@ const LIVE_COPY_MS = 1_000;
 const RETURNING = ".returning";
 
 /** A stopped return can leave private text in staging that was never published as live history. */
-export async function removeInterruptedReturns(crewmatesDir: string): Promise<void> {
-  if (!(await lstat(crewmatesDir).catch(() => undefined))?.isDirectory()) return;
-  const tasks = await readdir(crewmatesDir, { withFileTypes: true });
-  for (const task of tasks) {
-    if (!task.isDirectory()) continue;
-    await rm(join(crewmatesDir, task.name, `sessions${RETURNING}`), {
-      recursive: true,
-      force: true,
-    });
+export async function removeInterruptedReturns(
+  sessions: readonly string[],
+  failed: (error: unknown) => void,
+  remove = (path: string) => rm(path, { recursive: true, force: true }),
+): Promise<void> {
+  for (const dir of sessions) {
+    try {
+      if ((await kindAt(dirname(dir))) !== "folder") continue;
+      await remove(`${dir}${RETURNING}`);
+    } catch (error) {
+      failed(error);
+    }
   }
 }
 
