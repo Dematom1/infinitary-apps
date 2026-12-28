@@ -768,7 +768,7 @@ describe("the titles and the guard step in phone.yml and android.yml", () => {
         };
         const whole = WHOLE_REQUEST_TITLES[check] as readonly string[];
         const refusable =
-          runsGuard(check, ref, read.inputs) && whole.includes(title(check, read.inputs));
+          runsGuard(check, ref, read.inputs) && whole.includes(String(title(check, read.inputs)));
         expect(workflowString(keep, read), `${check} ${JSON.stringify(inputs)}`).toBe(
           String(refusable),
         );
