@@ -567,8 +567,6 @@ export function startPlacedHome(options: {
         home: options.files.home,
         homeName: () => options.files?.name,
         machines: placed,
-        prepareReturnedFiles: (taskId, restore) =>
-          outsideData ? outsideData.prepareReturnedFiles(taskId, restore) : restore(),
         onThisMac: (deviceId) => options.pairing().onThisMac(deviceId),
         work: devices,
         tasks,
@@ -604,6 +602,8 @@ export function startPlacedHome(options: {
         options.here?.backend === "claude" ? options.here : { ...nothingHere, backend: "claude" },
     },
     machines: placed,
+    prepareReturnedFiles: (taskId, restore) =>
+      outsideData ? outsideData.prepareReturnedFiles(taskId, restore) : restore(),
     recallUpdateCard: (deviceId) => updateCards.push(deviceId),
     ...(knowledge ? { knowledge } : {}),
     ...(options.reachOf ? { reachOf: options.reachOf } : {}),

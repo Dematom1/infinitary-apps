@@ -8,7 +8,6 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { GOOGLE_DATA_FENCE, GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
-import { fenceOpening } from "@shared/outsideData";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { outsideDataDeletedNote } from "@shared/savedOutsideData";
 import { expect, it, vi } from "vitest";
@@ -286,13 +285,15 @@ it("brings the record of a copy left there home without the words deleted meanwh
 it("scrubs a last line cut short before returning a disconnected worker's record", async () => {
   const world = await answeredLena("there");
   const { home, outsideData, here, there } = world;
-  const at = Date.now();
   await movedHomeWhileAway(world);
   await outsideData.deleteNow();
   const [transcript = "missing"] = filesHolding(there, LENA.subject);
-  const open = fenceOpening({ label: GOOGLE_DATA_FENCE, value: "0123456789abcdef", at });
-  const cut = `${JSON.stringify({ type: "note", text: open }).slice(0, -2)} ${LENA.subject}`;
-  appendFileSync(join(there, transcript), cut);
+  const path = join(there, transcript);
+  const fetched = readFileSync(path, "utf8")
+    .split("\n")
+    .find((line) => line.includes(`[[${GOOGLE_DATA_FENCE} fence=`) && line.includes(LENA.subject));
+  if (!fetched) throw new Error("The worker recorded no fenced invoice reply.");
+  appendFileSync(path, fetched.slice(0, fetched.indexOf(LENA.subject) + LENA.subject.length));
 
   await home.supervisor.sessions.interruptCrewmate(TASK, "cancel");
   await home.listen();
