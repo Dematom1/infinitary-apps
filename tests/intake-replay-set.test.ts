@@ -882,6 +882,7 @@ describe("outside intake replay seats' tools", () => {
       expect(printed.map((line) => line.replace(/^.*> /, ""))).toEqual([
         "list/open-1",
         "list/closed-1",
+        "list/closed-timer-1",
         "list/comments-1",
         "list/pulls-1",
         "list/pushes-1",
@@ -994,6 +995,7 @@ describe("outside intake replay seats' tools", () => {
       expect(loops[0]?.map((line) => line.replace(/^.* > /, ""))).toEqual([
         "list/open-1",
         "list/closed-1",
+        "list/closed-timer-1",
         "list/pulls-1",
         "list/pushes-1",
         "list/handoff-run",
