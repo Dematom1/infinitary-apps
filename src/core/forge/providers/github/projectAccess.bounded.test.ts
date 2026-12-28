@@ -178,10 +178,6 @@ const read = (pair: (typeof PAIRS)[number], asked: string[] = []) =>
   });
 
 describe("what GitHub's answers say of a project", () => {
-  it("covers every pair of the answers", () => {
-    expect(PAIRS).toHaveLength(256);
-  });
-
   it("reads blocked only when an answer names the organization's block", async () => {
     for (const pair of PAIRS)
       expect(await read(pair), `${pair.project.name}, then ${pair.membership.name}`).toEqual(

@@ -117,7 +117,9 @@ export async function readPlacementFacts(
   options: {
     signal?: AbortSignal;
     knownForgeHosts?: readonly KnownForgeHost[];
-    /** What the host names as stopping this computer's sign-in from the project (`ProjectBlocks`). */
+    /** Has this computer's git use the account the project uses, before the read's own git runs. */
+    nameAccount?: (origin: string, account: string) => Promise<void>;
+    /** What the host names as stopping the sign-in this computer's git used (`ProjectBlocks`). */
     projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>;
   } = {},
 ): Promise<PlacementFacts> {
@@ -159,6 +161,7 @@ export async function readPlacementFacts(
     // counts them on its load clock (`requestDeadlinesOnLoadClock`).
     const limit = signal ?? AbortSignal.timeout(5_000);
     try {
+      if (request.account) await options.nameAccount?.(request.origin, request.account);
       // No clone, fetch, copied sign-ins, or generic signed-in inference.
       // The existing git runner supplies this computer's own forge sign-in.
       // A transport failure remains unknown; it is not proof of lost access.
@@ -224,12 +227,15 @@ export async function answerPlacementFacts(
   args: unknown,
   cwd: string,
   signIns: () => Promise<ComputerSignIns | null>,
-  projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>,
+  project: Pick<
+    NonNullable<Parameters<typeof readPlacementFacts>[2]>,
+    "nameAccount" | "projectBlock"
+  > = {},
 ): Promise<WorkOrderResponse<typeof PLACEMENT_FACTS_ORDER>> {
   const [request] = workOrders[PLACEMENT_FACTS_ORDER].request.parse(args);
   const signal = AbortSignal.timeout(PLACEMENT_FACTS_ANSWER_MS);
   const [facts, accounts] = await Promise.all([
-    readPlacementFacts(request, cwd, { signal, ...(projectBlock ? { projectBlock } : {}) }),
+    readPlacementFacts(request, cwd, { ...project, signal }),
     Promise.race([signIns().catch(() => null), aborted(signal).then(() => null)]),
   ]);
   return { ...facts, signIns: accounts };

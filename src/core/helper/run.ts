@@ -1094,7 +1094,15 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
           args,
           dataDir,
           () => signingIn().then((held) => held.host.list()),
-          async (origin) => (await signingIn()).forges.projectBlock(origin),
+          {
+            nameAccount: async (origin, account) =>
+              (await holding()).projects.nameAccount(origin, account),
+            // Until the conversations load, no account is named here and git uses the host's first.
+            projectBlock: async (origin) =>
+              conversationsHeld
+                ? conversationsHeld.projects.blockOf(origin)
+                : (await signingIn()).forges.projectBlock(origin),
+          },
         );
       }
       if (channel === LOAD_ORDER) return answerLoad(args);

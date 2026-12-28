@@ -8,6 +8,7 @@
  * The real supervisor through the crew harness; what GitHub answers is the
  * typed reading its own test owns (`projectAccess.bounded.test.ts`).
  */
+import { furtherSignInKey } from "@shared/forgeAccounts";
 import type { ProjectBlock } from "@shared/projectBlocks";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -39,12 +40,18 @@ const ssoAt = (request: string): ProjectBlock => ({
 
 type Harness = ReturnType<typeof setup>;
 
+/** The app's key for the second account signed in on this computer. */
+const SECOND_KEY = furtherSignInKey("github.com", "9002");
+
 const crew = () => {
   const projectReading = vi.fn<() => Promise<ProjectReading>>(async () => ({
     reads: "blocked",
     block: NOT_APPROVED,
   }));
-  const ctx = setup(fakeCrewmate(), { projectReading });
+  const ctx = setup(fakeCrewmate(), {
+    projectReading,
+    forgeAccountOf: (_host, user) => (user === "9002" ? { key: SECOND_KEY } : {}),
+  });
   seedProject(ctx.db, {
     id: "ledger",
     name: "ledger",
@@ -96,6 +103,27 @@ describe("a task an organization keeps from starting", () => {
     expect(card?.body).toContain(`href="${NOT_APPROVED.page}"`);
     expect(card?.actions.map((action) => action.effect)).toEqual([
       { kind: "open", target: "projects", signIn: "github.com" },
+    ]);
+  });
+
+  // docs/forge.md, "Several accounts on one host": one account for everything.
+  it("opens the sign-in of the project's own account, not the first one on GitHub", async () => {
+    const { ctx } = crew();
+    ctx.repos.knowForgeAccounts(() => ["9001", "9002"]);
+    ctx.repos.configure("ledger", { forgeAccount: "9002" });
+    const id = await held(ctx, "Fix the footer");
+    expect(cards(ctx)[0]?.actions.map((action) => action.effect)).toEqual([
+      { kind: "open", target: "projects", signIn: SECOND_KEY },
+    ]);
+    // A computer that runs work keeps its own keys, so its card names the account's number.
+    ctx.supervisor.organizationWaits.hold(id, "dev-mini", NOT_APPROVED);
+    await tick();
+    expect(cards(ctx).flatMap((card) => card.actions.map((action) => action.effect))).toEqual([
+      {
+        kind: "open",
+        target: "projects",
+        forgeSignInOn: { deviceId: "dev-mini", host: "github.com", account: "9002" },
+      },
     ]);
   });
 

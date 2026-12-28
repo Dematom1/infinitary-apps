@@ -515,7 +515,13 @@ A GitHub organization can limit which apps open its projects, or ask for its own
   It reads the project, and after a 403 or 404 that names nothing, the membership.
   A rate limit, a 401, a 5xx or a lost connection is `unknown`, never a verdict, and a page that is not the host's own is dropped.
   The restriction is read on github.com alone, whose sign-in is an OAuth app's; single sign-on on any GitHub host.
-- **One asker** (`ProjectBlocks`, `src/core/forge/projectBlocks.ts`): each computer asks with the sign-in that serves the project and keeps an answer for a minute.
+- **Who asks** (`ProjectBlocks`,
+  `src/core/forge/projectBlocks.ts`):
+  for Add project,
+  a start and the first mate,
+  each computer asks with the sign-in that serves the project and keeps an answer for a minute.
+  A merge and a check reading ask the project's own forge, which they hold already, and keep nothing (`failureWithBlock`).
+  A placement ask names the project's account, so a computer that runs work reads the project and its organization with that account before its first clone (`WorkingCopies.nameAccount` and `blockOf`).
   It is asked only after a refusal, so a project that opens costs no call.
 - **Who says it**:
   Add project's refusal,

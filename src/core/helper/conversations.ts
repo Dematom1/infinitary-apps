@@ -239,6 +239,8 @@ function recordedWhenLoaded(
 
 export type Conversations = {
   host: SessionHost;
+  /** The account each project uses here, for a read before its first working copy. */
+  projects: Pick<WorkingCopies, "nameAccount" | "blockOf">;
   /** This computer's task browsers, where it has a browser engine (docs/task-browser.md, "On another computer"). */
   browsers?: ComputerBrowsers;
   close: () => Promise<void>;
@@ -639,6 +641,7 @@ export async function startConversations(options: {
   ticker.register("resting-task-files", RESTING_PASS_MS, () => restingTaskFiles.sweep());
   return {
     host: held,
+    projects: copies,
     ...(browsers ? { browsers } : {}),
     close: async () => {
       droppingPersonal?.stop();

@@ -37,6 +37,8 @@ export type OrganizationWaitsHost = {
   read(computerId: string | null, origin: string, account?: string): Promise<ProjectReading>;
   /** Another computer's place words; the first mate's own computer needs none. */
   placeOf(computerId: string | null): PlaceWords | undefined;
+  /** The first mate's computer's own key for an account a project records. */
+  signInKey(host: string, account: string): string | undefined;
   dispatch(taskId: string): Promise<unknown>;
   now(): number;
   disposed(): boolean;
@@ -101,7 +103,9 @@ export class OrganizationWaits {
             ? `waiting for ${block.organization}'s single sign-on on ${place}`
             : `waiting for ${block.organization} to approve Infinitary on ${place}`,
       });
-    if (!this.card(ref)) this.raise(ref, computerId, block);
+    if (this.card(ref)) return;
+    const repoId = this.host.tasks.get(taskId)?.repoId;
+    this.raise(ref, computerId, block, repoId ? this.host.repo(repoId)?.forgeAccount : undefined);
   }
 
   /** The minute's tick: asks again when the last ask is two minutes old. */
@@ -176,11 +180,18 @@ export class OrganizationWaits {
     return [...this.host.cards.values()].find((card) => card.id === id && card.author === "host");
   }
 
-  private raise(ref: string, computerId: string | null, block: ProjectBlock): void {
+  private raise(
+    ref: string,
+    computerId: string | null,
+    block: ProjectBlock,
+    account?: string,
+  ): void {
     this.host.cards.raise(
       organizationCard(organizationCardId(ref), block, {
         computerId,
         place: this.host.placeOf(computerId),
+        account,
+        signIn: account ? this.host.signInKey(block.host, account) : undefined,
       }),
     );
   }
@@ -215,7 +226,10 @@ export class OrganizationWaits {
 
 /** The owner over the crew's own record, cards and starts. */
 export function organizationWaitsOf(
-  options: Pick<CrewSupervisorOptions, "tasks" | "repos" | "machines" | "projectReading">,
+  options: Pick<
+    CrewSupervisorOptions,
+    "tasks" | "repos" | "machines" | "projectReading" | "forgeAccountOf"
+  >,
   crew: Pick<CrewSupervisor, "cards" | "starts">,
   clock: { now(): number; disposed(): boolean },
 ): OrganizationWaits {
@@ -237,6 +251,7 @@ export function organizationWaitsOf(
     read: async (computerId, origin, account) =>
       (await projectReading?.(computerId, origin, account)) ?? { reads: "unknown" },
     placeOf: (computerId) => (computerId ? machines?.placeOf(computerId) : undefined),
+    signInKey: (host, account) => options.forgeAccountOf?.(host, account).key,
     dispatch: (taskId) => crew.starts.dispatchQueuedTask(taskId),
     ...clock,
   });

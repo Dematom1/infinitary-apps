@@ -341,13 +341,30 @@ export class WorkingCopies {
     );
   }
 
+  /** Notes the account the home named for a project, however its address was written before. */
+  nameAccount(origin: string, account: string | undefined): void {
+    const { host, owner, name } = forgeOf(origin, this.knownHosts());
+    if (host && owner && name)
+      for (const named of [...this.originAccounts.keys()])
+        if (isRepository(named, host, `${owner}/${name}`)) this.originAccounts.delete(named);
+    this.originAccounts.set(origin, account);
+  }
+
+  /** The organization that stops this computer's git from a project, asked with the account that git used. */
+  async blockOf(origin: string): Promise<ProjectBlock | undefined> {
+    const { host, owner, name } = forgeOf(origin, this.knownHosts());
+    if (!host || !owner || !name) return undefined;
+    const project = await this.accountFor({ kind: "fetch" }, host, `${owner}/${name}`);
+    return this.projectBlock?.(origin, project?.account);
+  }
+
   /**
    * Notes the account the home named for a project, so its clone's
    * requests use it; a project that names an account this computer holds
    * no sign-in to waits for that sign-in here, never using another.
    */
   private requireAccount(project: { origin: string; account?: string }): void {
-    this.originAccounts.set(project.origin, project.account);
+    this.nameAccount(project.origin, project.account);
     const where = forgeOf(project.origin, this.knownHosts());
     if (
       project.account &&
@@ -811,7 +828,7 @@ export class WorkingCopies {
       const signIn = forgeAuthRequired(origin, caught, this.knownHosts());
       if (signIn) throw signIn;
       const block = projectRefused(origin, caught, this.knownHosts())
-        ? await this.projectBlock?.(origin, this.originAccounts.get(origin)).catch(() => undefined)
+        ? await this.blockOf(origin).catch(() => undefined)
         : undefined;
       throw block ? new OrganizationBlocksError(block) : caught;
     }

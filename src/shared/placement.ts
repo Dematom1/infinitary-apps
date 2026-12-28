@@ -134,6 +134,8 @@ export const placementFactsRequestSchema = z.strictObject({
   tools: z.array(placementRequirementsSchema.shape.tools.unwrap().element).max(RESOLVED_TOOL_LIMIT),
   /** The exact project's origin, stripped of embedded sign-in material. */
   origin: z.string().min(1).max(4096).optional(),
+  /** The host's number for the account the project uses, asked only of a computer that lists `project-organization-block`. */
+  account: z.string().min(1).max(100).optional(),
 });
 export type PlacementFactsRequest = z.infer<typeof placementFactsRequestSchema>;
 export const placementFactsSchema = z.object({

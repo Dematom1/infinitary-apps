@@ -760,7 +760,19 @@ export function forgeSignInCard(
 export function organizationCard(
   id: string,
   block: ProjectBlock,
-  { computerId, place }: { computerId: string | null; place: PlaceWords | undefined },
+  {
+    computerId,
+    place,
+    signIn = block.host,
+    account,
+  }: {
+    computerId: string | null;
+    place: PlaceWords | undefined;
+    /** The host's number for the account the project uses, when it records one. */
+    account?: string | undefined;
+    /** The key of the project's own account on the first mate's computer; the host's first when absent. */
+    signIn?: string | undefined;
+  },
 ): HostCard {
   const { organization, kind } = block;
   const host = blockPlace(block);
@@ -796,8 +808,14 @@ export function organizationCard(
               kind: "open",
               target: "projects",
               ...(computerId
-                ? { forgeSignInOn: { deviceId: computerId, host: block.host } }
-                : { signIn: block.host }),
+                ? {
+                    forgeSignInOn: {
+                      deviceId: computerId,
+                      host: block.host,
+                      ...(account ? { account } : {}),
+                    },
+                  }
+                : { signIn }),
             },
           },
         ],

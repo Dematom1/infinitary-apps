@@ -19,9 +19,10 @@ export type ProjectAsk = {
 
 /**
  * What stops one computer's sign-ins from opening a project on GitHub
- * (docs/forge.md, "An organization that blocks the app"): the one asker every
- * reader calls, so Add project, a start, the first mate and a merge name an
- * organization alike. Only GitHub names such a block; every other host, and a
+ * (docs/forge.md, "An organization that blocks the app"): the one asker for
+ * Add project, a start and the first mate. A merge and a check reading hold
+ * the project's forge already and ask it (`failureWithBlock`); both go
+ * through that host's one reading, `Forge.projectAccess`. Only GitHub names such a block; every other host, and a
  * host with no sign-in here, reads unknown.
  */
 export class ProjectBlocks {
