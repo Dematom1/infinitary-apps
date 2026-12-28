@@ -21,6 +21,13 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ForgeSignInStore } from "../forge";
 import { AutomaticPlacement } from "../placed/automaticPlacement";
 
+vi.setConfig({ testTimeout: 15_000 });
+// This file chains real git and is not about the utility-QoS clamp, so what
+// the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
+vi.mock("../utilityQos", async (importOriginal) =>
+  (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
+);
+
 const HELPER = join(__dirname, "../../../resources/git-credential-infinitary");
 const ORIGIN = "https://github.com/acme/ledger.git";
 const PERSONAL = { user: "9001", token: "gho_standin_personal", login: "octo-home" };
