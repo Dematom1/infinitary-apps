@@ -443,9 +443,7 @@ On "none today", once every open page is saved, it also asks which open items la
 The record answers with their numbers alone.
 While an open issue carries a hand-off label or an open pull request is labeled `accepted`,
 it asks for the earlier lists, reads, rounds and reviews too,
-which say what a round owed nothing ("Nothing owed"):
-one `infinitary-task-axi sql` read,
-whose `--out` keeps every row in a file of its own.
+which say what a round owed nothing ("Nothing owed").
 The list step saves each read straight to its file,
 as it saves GitHub's,
 and runs `in-flight` again until it prints how many items are in flight and how many have news.
