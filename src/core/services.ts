@@ -592,10 +592,15 @@ async function buildServices(
   // The browsers of tasks there, composed below with this Mac's own.
   let browsersThere: PlacedBrowsers | undefined;
   const homeOwn = openHomeHooks(settings, paths.userData, repos, ticker.now, policy);
-  await removeInterruptedReturns(
-    tasksWithPendingAwayCopies(db).map((taskId) => crewmateSessionsDir(paths, taskId)),
-    (error) => console.warn("[record copy] could not remove interrupted returning history:", error),
-  );
+  try {
+    await removeInterruptedReturns(
+      tasksWithPendingAwayCopies(db).map((taskId) => crewmateSessionsDir(paths, taskId)),
+      (error) =>
+        console.warn("[record copy] could not remove interrupted returning history:", error),
+    );
+  } catch (error) {
+    console.warn("[record copy] could not find interrupted returns:", error);
+  }
   const placed = startHomePlacedSessions({
     tasks,
     paths,

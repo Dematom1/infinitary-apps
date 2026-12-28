@@ -1,4 +1,5 @@
 import type { AppDatabase } from "./db";
+import { indexedBy } from "./indexReadiness";
 
 /** One commit the record says a task's work was saved as, and the ref it was saved on. */
 export type SavedWork = {
@@ -64,7 +65,7 @@ export function tasksWithPendingAwayCopies(db: AppDatabase): string[] {
   const rows = db
     .prepare(
       // i18n-exempt: SQL, never shown to a person
-      `SELECT p.task_id AS taskId FROM task_placement_requests p INDEXED BY task_placement_requests_away_copies
+      `SELECT p.task_id AS taskId FROM task_placement_requests p ${indexedBy(db, "task_placement_requests_away_copies")}
      WHERE json_type(p.value_json, '$.away_copies') = 'array'
        AND EXISTS (SELECT 1 FROM json_each(p.value_json, '$.away_copies') copy
                    WHERE json_extract(copy.value, '$.kept.removed') IS NULL)`,
