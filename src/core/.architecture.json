@@ -2329,6 +2329,11 @@
     },
     {
       "from": "placed",
+      "to": "forge",
+      "why": "asks whether a computer's own sign-in opens a project, and which organization stops it"
+    },
+    {
+      "from": "placed",
       "to": "freeze",
       "why": "runs work untimed by the freeze recorder"
     },
