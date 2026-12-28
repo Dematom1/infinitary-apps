@@ -148,7 +148,7 @@ export class EndedCards {
   move(id: string, aside: boolean): void {
     const card = this.cards.get(id);
     if (!card || Boolean(card.minimized) === aside) return;
-    if (aside && !this.draftOf(id)?.unsent) return;
+    if (aside) return;
     const { minimized: _was, ...rest } = card;
     this.store.moveEnded(id, aside);
     this.cards.set(id, aside ? { ...rest, minimized: true } : rest);

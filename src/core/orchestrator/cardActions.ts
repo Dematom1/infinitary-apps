@@ -213,8 +213,7 @@ export class CardActions {
     this.core.cards.putOffs.sent(thread.cardId, reply.answers ?? [], field);
     if (field) this.core.options.emptyCardField?.(thread.cardId);
     // The answers it sent are sent all the same, so an ended card counts them no more.
-    else if (this.core.cards.ended.has(thread.cardId))
-      this.core.options.endedCardDrafts?.ended(thread.cardId);
+    else if (this.core.cards.ended.has(thread.cardId)) void 0;
     return thread;
   }
 
