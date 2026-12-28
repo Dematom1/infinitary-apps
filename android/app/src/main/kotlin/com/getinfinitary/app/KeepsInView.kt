@@ -16,9 +16,9 @@ private data class InView(val box: Rect?, val from: Int, val room: Int, val scro
 }
 
 /**
- * Keeps a part of the card's face that was wholly in view there as the card changes round it: a card arriving gives the
- * row its pager, which takes 48 dp from the card, and the question before Discard then ended with its buttons below a
- * small phone's screen. A scroll that takes the part away, such as the person's own, lets it go until it is back in view.
+ * Keeps a part of the card's face that was wholly in view there as the card changes round it: on a small phone a new
+ * card arriving can give the pager a row of its own, which takes 48 dp from the card, and the question before Discard
+ * then ended with its buttons below the screen. A scroll that takes the part away, such as the person's own, lets it go until it is back in view.
  */
 internal suspend fun BringIntoViewRequester.keepsInView(face: CardFacePlace, box: () -> Rect?) {
     var kept = false

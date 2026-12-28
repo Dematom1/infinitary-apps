@@ -18,6 +18,9 @@ import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.StandInComputer.Companion.json
 import com.getinfinitary.kit.list
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,7 +108,8 @@ class CardQuestionStaysInViewTest : PhoneScreenFixture() {
         val cancel = opensTheQuestion()
         val before = shownCard()
 
-        val arrival = StandInComputer.home.list[1]
+        // A new card's "1 new" takes the pager past the room beside the message box, so it gets a row of its own.
+        val arrival = JsonObject(StandInComputer.home.list[1].jsonObject + mapOf("currentUpdateId" to JsonPrimitive("update-new"), "currentUpdateSeen" to JsonPrimitive(false)))
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 5), arrival)))
         until { showing("card-pager-count") }
         compose.waitForIdle()
