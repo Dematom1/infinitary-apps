@@ -378,7 +378,7 @@
     "many": "{count} choix non envoyés. Fermer les supprime.",
     "other": "{count} choix non envoyés. Fermer les supprime."
   },
-  "cardEndedWithTask": "Cette carte a pris fin quand {task} a été fermée. Rien n’y attend plus de vous.",
+  "cardEndedWithTask": "Cette carte a pris fin quand {task} a été fermée. Elle vous attend encore.",
   "cardFileInChange": "dans la modification",
   "cardFileInFolder": "enregistré dans le dossier {folder}",
   "cardFileLabel": "Fichier",
