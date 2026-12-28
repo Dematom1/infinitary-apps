@@ -1576,7 +1576,9 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
         : `${escapeCardText(entry.change)}: `
       : "";
     const cut = entry.notRun?.filter((name) => !entry.skipped?.includes(name));
-    const never = !cut ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}` : neverRanThere(cut, `never-ran-${entry.at}`);
+    const never = !cut
+      ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}`
+      : neverRanThere(cut, `never-ran-${entry.at}`);
     return `<li>${change}${escapeCardText(entry.reason)}${never}</li>`;
   });
   return `<details class="inf-foot-why" data-history="batch">${saidMark(BATCH_CHECK_SAID.sentBackSummary(entries.length), "summary")}<ul>${items.join("")}</ul></details>`;
