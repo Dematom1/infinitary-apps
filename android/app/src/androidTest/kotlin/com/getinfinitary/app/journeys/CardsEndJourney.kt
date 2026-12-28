@@ -69,15 +69,16 @@ class CardsEndJourney : CardLayoutJourney() {
         if (!barBack()) return listOf("$step: the top bar never came back at the end\n${dump()}")
         val end = restingLine() ?: return listOf("$step: the last line is out of sight at the end\n${dump()}")
         fun left(line: Int?) = line?.let { (it - end) / density }
+        fun nearEnd(): Boolean = left(lastLine())?.let { it < NEAR_END } ?: false
         var away = false
         /**
          * Whether the gesture brought the bars back. Near the card's top they stand until the words have moved further than
          * the bar's own room, and a swipe after an overscroll can be spent releasing its stretch, so bars that never left
-         * count only with the last line in sight.
+         * count only near the end. The line's presence alone cannot say that: the page can report it from below the screen.
          */
         fun returned(): Boolean {
             if (!barBack()) { away = true; return false }
-            return away || lastLine() != null
+            return away || nearEnd()
         }
         /** What a rest with the bars back must hold. */
         fun standsWhole(gesture: String) {
@@ -95,7 +96,7 @@ class CardsEndJourney : CardLayoutJourney() {
         // still before the lift, so no fling moves the words after it.
         var ended = false
         for (attempt in 0 until 60) {
-            val travel = if (lastLine() == null) area.height() / 4 else dp(34f).toInt()
+            val travel = if (nearEnd()) dp(34f).toInt() else area.height() / 4
             val from = area.centerY() + travel / 2
             device.swipe(arrayOf(Point(x, from), Point(x, from - travel), Point(x, from - travel)), 40)
             ended = returned()
@@ -124,6 +125,9 @@ class CardsEndJourney : CardLayoutJourney() {
     private companion object {
         /** About 25 ms, a flick hard enough that its fling runs a screen or more. */
         const val FAST_STEPS = 5
+
+        /** In dp, further out than the 90 or so over which the row rides back in. */
+        const val NEAR_END = 150f
 
         /** Opens the last paragraph of the home's `card-end` note. */
         const val LAST_LINE = "The next survey leaves"
