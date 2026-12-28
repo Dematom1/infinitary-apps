@@ -2486,7 +2486,10 @@ The part's `xcodebuild` has that and one command deadline more, and the gate giv
 When the part names each test it runs by its method, its `xcodebuild` also has `PHONE_WRAP_UP_BUDGET_MS` once each of those tests has printed that it passed, failed or was skipped (`phoneCasesEnded` in `scripts/phone-test-plan.ts`, INF-12060).
 After a failure in an async test, XCTest exits the test program with code 75 and `xcodebuild` starts it once more before it finishes; on a simulator whose screen froze that start never returns, and a part with only its own deadline waited eight more minutes.
 A deadline longer than the load clock's ten-minute wall cap, as the part's own process's always is, runs its whole length on the wall clock and ends there, so its failure names the minutes it ran (`waitCap`).
-The build has `PHONE_BUILD_BUDGET_MS`, the package tests `PHONE_PACKAGE_TESTS_BUDGET_MS`, and every other command, each `simctl` call, log read and diagnostic's close among them, `PHONE_COMMAND_BUDGET_MS`; each rests on recorded times (`scripts/limits.ts`).
+The build has `PHONE_BUILD_BUDGET_MS`, 10 minutes for the 2.0 to 2.6 it takes.
+The package tests have `PHONE_PACKAGE_TESTS_BUDGET_MS`, 5 minutes for their 1.3.
+Every other command, each `simctl` call, log read and diagnostic's close among them, has `PHONE_COMMAND_BUDGET_MS`.
+Each rests on recorded times (`scripts/limits.ts`).
 A command past its deadline is ended with every process under it, and the gate keeps what it waited on in `hung-<command>-<time>.txt` beside its log: its processes, a sample of each and its simulator's state.
 It fails naming the command and its minutes, and nothing is retried; a failed part then stops the others at the first failure as any failed part does.
 A diagnostic whose close passes its deadline is left and the rest of the clean-up goes on; the gate ends every process it still holds at its end, and the job still uploads its evidence.

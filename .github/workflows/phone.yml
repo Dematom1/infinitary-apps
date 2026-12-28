@@ -492,9 +492,9 @@ jobs:
       queue: max
       cancel-in-progress: false
     # INF-5387's plan, piece 2, INF-5546 and INF-6058: a dealt job of at most 20 recorded minutes (INF-6234), a later
-    # device's start included, ends its gate near 27.7 minutes on a phone Mac with one simulator, its wait for the wallpaper
+    # device's start included, ends its gate near 27.2 minutes on a phone Mac with one simulator, its wait for the wallpaper
     # prewarm included, and sooner on one with two, and setup and evidence upload add up to about 3, so it is stopped
-    # at 34. INF-6039's plan, part 1: in a check of several jobs, job 1 builds the app (2.4 to 3.8 minutes measured,
+    # at 34. INF-6039's plan, part 1: in a check of several jobs, job 1 builds the app (0.9 minutes measured,
     # stopped at 12) and uploads it before its gate, whose own build it then skips, so job 1 gets the build step's 12
     # minutes more, 46, and its gate's 30 still ends inside it. An undealt job keeps its limit for setup, checks, cleanup
     # and evidence upload: 165 minutes for the ordinary pass, and 90 more for each of the two edited-part passes, which
