@@ -948,6 +948,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`takeBack`.raw to PhoneJson.obj("outcome" to JsonPrimitive("withdrawn")),
         ))
         inReach(computer, changes = listOf(PhoneContract.takeBackMessage))
+        focusTheBox()
         until { showing("last-turn-revert") }
         val bubble = compose.onNodeWithTag("last-turn-you", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("The one-line bubble stands shorter than the icon at this text size", with(compose.density) { bubble.height + 12.dp.toPx() < 32.dp.toPx() })
