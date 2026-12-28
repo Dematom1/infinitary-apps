@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
 
 /**
@@ -36,8 +37,11 @@ import org.robolectric.shadow.api.Shadow
  * the card, so the question's buttons ended below the screen.
  *
  * Data: `MergeCardFixture`'s card, its status line in the words the computer writes, and the heights that emulator drew.
+ * Words are measured as a phone draws them (`GraphicsMode`): Robolectric's own measure is so narrow that the pager always
+ * fits beside the message box and never takes a row of its own.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(
     application = Application::class, sdk = [35], qualifiers = "w320dp-h640dp-mdpi", instrumentedPackages = ["androidx.webkit"],
     shadows = [StandInWebView::class, StandInMessages::class, StandInFeatures::class],
@@ -113,7 +117,8 @@ class CardQuestionStaysInViewTest : PhoneScreenFixture() {
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 5), arrival)))
         until { showing("card-pager-count") }
         compose.waitForIdle()
-        assertTrue("The pager took its room from the card", shownCard().bottom < before.bottom)
+        val after = shownCard()
+        assertTrue("The pager took its room from the card, $before then $after", after.bottom < before.bottom)
         whollyInView(cancel)
     }
 
