@@ -220,3 +220,41 @@ test("while the other checks still run, the card says so, draws their bar and co
   expect(bar?.textContent).toBe("");
   expect(counts(host)).toEqual(["1 failed", "30 passed", "57 running"]);
 });
+
+test("a fold's caret points at its label while closed and down while open, in either reading direction", async () => {
+  // docs/i18n.md, "Right to left": a mark that points along the line turns with it.
+  const page = document.documentElement;
+  const before = page.getAttribute("dir");
+  /** Where the caret's tip sits from the middle of its ends, in the page's own axes. */
+  const pointing = (host: HTMLElement) => {
+    const path = fold(host, "checks").querySelector<SVGPathElement>('span[aria-hidden="true"] path');
+    const onPage = path?.getScreenCTM();
+    if (!path || !onPage) throw new Error("no caret drawn");
+    const at = (length: number) => path.getPointAtLength(length).matrixTransform(onPage);
+    const whole = path.getTotalLength();
+    const [from, tip, to] = [at(0), at(whole / 2), at(whole)];
+    const across = tip.x - (from.x + to.x) / 2;
+    const down = tip.y - (from.y + to.y) / 2;
+    if (Math.abs(across) > Math.abs(down)) return across > 0 ? "right" : "left";
+    return down > 0 ? "down" : "up";
+  };
+  try {
+    for (const [dir, closed] of [
+      ["ltr", "right"],
+      ["rtl", "left"],
+    ] as const) {
+      page.setAttribute("dir", dir);
+      const host = await draw(repoOf(openBatch()));
+      expect(pointing(host), dir).toBe(closed);
+      await userEvent.click(fold(host, "checks"));
+      await expect.poll(() => pointing(host), { message: dir }).toBe("down");
+      mounted?.root.unmount();
+      mounted?.host.remove();
+      mounted?.style.remove();
+      mounted = null;
+    }
+  } finally {
+    if (before === null) page.removeAttribute("dir");
+    else page.setAttribute("dir", before);
+  }
+});

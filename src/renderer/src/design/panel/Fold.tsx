@@ -100,8 +100,10 @@ export function Fold({
   );
 }
 
-/** The quarter-turn caret a fold's row leads with. */
+/** The quarter-turn caret a fold's row leads with: toward its label while closed, down while open. */
 export function FoldCaret({ open }: { open: boolean }) {
+  const rtl = document.documentElement.dir === "rtl";
+  const turned = rtl ? "rotate(-90deg)" : "rotate(90deg)";
   return (
     <span
       aria-hidden="true"
@@ -110,7 +112,7 @@ export function FoldCaret({ open }: { open: boolean }) {
         flex: "none",
         alignSelf: "center",
         color: "var(--fg-3)",
-        transform: open ? "rotate(90deg)" : "none",
+        transform: open ? turned : "none",
         transition: "transform var(--dur-fast) var(--ease-out)",
       }}
     >
@@ -125,7 +127,7 @@ export function FoldCaret({ open }: { open: boolean }) {
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="m9 18 6-6-6-6" />
+        <path d={rtl ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} />
       </svg>
     </span>
   );
