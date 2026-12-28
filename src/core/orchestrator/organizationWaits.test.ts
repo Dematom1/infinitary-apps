@@ -41,7 +41,7 @@ const ssoAt = (request: string): ProjectBlock => ({
 type Harness = ReturnType<typeof setup>;
 
 /** The app's key for the second account signed in on this computer. */
-const SECOND_KEY = furtherSignInKey("github.com", "9002");
+const SECOND_KEY = furtherSignInKey("github.com", "3f9a1c07be52d864");
 
 const crew = () => {
   const projectReading = vi.fn<() => Promise<ProjectReading>>(async () => ({

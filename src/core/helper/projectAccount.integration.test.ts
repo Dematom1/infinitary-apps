@@ -74,7 +74,7 @@ async function twoAccounts() {
   const store = new ForgeSignInStore(join(world.dataDir, "forges"));
   for (const [key, account, createdAt] of [
     ["github.com", PERSONAL, 1_000],
-    [furtherSignInKey("github.com", WORK.user), WORK, 2_000],
+    [furtherSignInKey("github.com", "3f9a1c07be52d864"), WORK, 2_000],
   ] as const)
     store.write(key, { ...account, scopes: ["repo", "workflow"], createdAt });
   // The home's own recheck of a held task, over the real connection.
