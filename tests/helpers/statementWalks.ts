@@ -105,12 +105,6 @@ export const WALKS: Record<string, { walks: string[]; reason: string }> = {
       reason:
         "Usage's Wrapped counts merged changes when Wrapped opens and every ten minutes while it is open: one row per change, and the merge's date lives only in the receipt",
     },
-  "WITH gaps AS ( SELECT provider, model, at - LAG(at) OVER (PARTITION BY task_id ORDER BY at, id) AS gap FROM usage_events WHERE (task_id, at, id) >= (@taskId, @at, @id) AND (task_id, at, id) <= (@endTask, @endAt, @endId) AND (@from IS NULL OR at >= @from) ) SELECT provider, model, SUM(MIN(gap, @cap)) AS ms FROM gaps WHERE gap IS NOT NULL GROUP BY provider, model":
-    {
-      walks: ["USE TEMP B-TREE FOR GROUP BY"],
-      reason:
-        "Usage's Wrapped crew time, read in the record process when Wrapped opens and every ten minutes while it is open: one slice of at most 50,000 ledger records found by the task index, whose totals are one row per model",
-    },
   "SELECT MAX(n) AS peak FROM ( SELECT COUNT(DISTINCT e.task_id) AS n FROM usage_events e JOIN tasks t ON t.id = e.task_id WHERE e.task_id <> @firstmate AND (@from IS NULL OR e.at >= @from) GROUP BY e.at / CAST(@window AS INTEGER) )":
     {
       walks: [
