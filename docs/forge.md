@@ -3634,7 +3634,11 @@ Its header button and the command Show your batches put up its wide details card
   that no check failed and how many were cancelled,
   or only how many failed or did not pass where the host does not say which was first.
   It never says a cancelled check was harmless.
-  Under it stand who has the hold, the repair's latest line in at most two lines, the bar while checks run, with how many wait in the CI's queue beneath it and the other counts on the Checks fold alone, and the early run with a fix;
+  Under it stand who has the hold,
+  the repair's latest line in at most two lines,
+  the bar while checks run,
+  with how many wait in the CI's queue beneath it and the other counts on the Checks fold alone,
+  and the early run with a fix;
 - Checks,
   a fold that counts failed,
   cancelled,

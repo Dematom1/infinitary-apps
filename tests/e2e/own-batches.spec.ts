@@ -490,7 +490,9 @@ test("approved changes of a batched project merge in batches of the captain's ow
     const axisStrip = factsStrip(cardBody(page, ownBatchTitle("axis")));
     await expect(axisStrip.batch).toHaveText(BATCH_CHECK_WORDS.sentBack(1), { timeout: 30_000 });
     const history = axisStrip.strip.locator('[data-history="batch"]');
-    await expect(history.locator(":scope > summary")).toHaveText(BATCH_CHECK_WORDS.sentBackSummary(1));
+    await expect(history.locator(":scope > summary")).toHaveText(
+      BATCH_CHECK_WORDS.sentBackSummary(1),
+    );
     await expect(history.getByText(reason)).toBeHidden();
     await pressKey(history.locator(":scope > summary"), "Enter");
     await expect(history).toHaveAttribute("open", "");
