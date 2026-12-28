@@ -36,7 +36,9 @@ import {
  * One step of the read, about the period from `from` (all time for null).
  * Crew time and decisions grow with every response and every answer, so
  * each reads a slice of them past `after` and answers where the next
- * slice starts; the others read a table of totals or one index and stay whole.
+ * slice starts. The others stay whole though some walk their table: on a
+ * record of 570,000 responses, read from disk on a busy computer, the
+ * slowest took 3 s of the process's 10.
  */
 export type WrappedStep = { from: number | null } & (
   | { part: "ledger" }
