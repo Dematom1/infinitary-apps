@@ -3244,8 +3244,12 @@
   "settingsUsageWrappedPeriodAll": "全部时间",
   "settingsUsageWrappedPeriodYear": "今年",
   "settingsUsageWrappedPicture": "Wrapped 图片，{look}：{numbers}",
-  "settingsUsageWrappedReadFailed": "无法读取你的数字。请重新打开 Wrapped。",
+  "settingsUsageWrappedReadFailed": "无法读取你的数字。",
   "settingsUsageWrappedReading": "正在读取你的数字…",
+  "settingsUsageWrappedReasonFailed": "Infinitary 在读取时遇到错误。",
+  "settingsUsageWrappedReasonSlow": "读取用时过长，Infinitary 已将其停止。",
+  "settingsUsageWrappedReasonStopped": "Infinitary 负责读取的部分已停止。",
+  "settingsUsageWrappedReasonUnopened": "Infinitary 无法打开你保存的工作。",
   "settingsUsageWrappedReset": "重置数字",
   "settingsUsageWrappedRoom": {
     "plural": "count",

@@ -3448,8 +3448,12 @@
   "settingsUsageWrappedPeriodAll": "Celá doba",
   "settingsUsageWrappedPeriodYear": "Tento rok",
   "settingsUsageWrappedPicture": "Obrázek Wrapped, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Vaše čísla se nepodařilo načíst. Zkuste Wrapped otevřít znovu.",
+  "settingsUsageWrappedReadFailed": "Vaše čísla se nepodařilo načíst.",
   "settingsUsageWrappedReading": "Načítání vašich čísel…",
+  "settingsUsageWrappedReasonFailed": "Při jejich čtení došlo v Infinitary k chybě.",
+  "settingsUsageWrappedReasonSlow": "Čtení trvalo příliš dlouho, takže ho Infinitary zastavil.",
+  "settingsUsageWrappedReasonStopped": "Část Infinitary, která je čte, se zastavila.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary nemohl otevřít vaši uloženou práci.",
   "settingsUsageWrappedReset": "Obnovit čísla",
   "settingsUsageWrappedRoom": {
     "plural": "count",

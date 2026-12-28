@@ -1455,6 +1455,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:usage:tasks": (query) => services.usage.tasks(query),
     "inf:usage:task-costs": (query) => services.usage.taskCosts(query),
     "inf:usage:wrapped": (query) => services.usage.wrapped(query),
+    "inf:usage:wrapped-refusal": (query) => services.usage.wrappedRefusal(query),
     "inf:usage:reporting": () => services.usage.reporting(),
 
     "inf:plugins:fetch": (call) => services.pluginFetch(call),

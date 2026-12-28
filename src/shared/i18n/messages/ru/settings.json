@@ -3448,8 +3448,12 @@
   "settingsUsageWrappedPeriodAll": "За всё время",
   "settingsUsageWrappedPeriodYear": "Этот год",
   "settingsUsageWrappedPicture": "Изображение Wrapped, вид {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Не удалось прочитать ваши числа. Попробуйте открыть Wrapped снова.",
+  "settingsUsageWrappedReadFailed": "Не удалось прочитать ваши числа.",
   "settingsUsageWrappedReading": "Чтение ваших чисел…",
+  "settingsUsageWrappedReasonFailed": "При чтении в Infinitary произошла ошибка.",
+  "settingsUsageWrappedReasonSlow": "Чтение заняло слишком много времени, поэтому Infinitary его остановил.",
+  "settingsUsageWrappedReasonStopped": "Часть Infinitary, которая их читает, остановилась.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary не удалось открыть вашу сохранённую работу.",
   "settingsUsageWrappedReset": "Сбросить числа",
   "settingsUsageWrappedRoom": {
     "plural": "count",

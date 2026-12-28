@@ -976,6 +976,7 @@ describe("ipc contract", () => {
       "inf:usage:task-costs",
       "inf:usage:tasks",
       "inf:usage:wrapped",
+      "inf:usage:wrapped-refusal",
       "inf:view:answer",
       "inf:view:tailscale",
       "inf:window:front",

@@ -3244,8 +3244,12 @@
   "settingsUsageWrappedPeriodAll": "Toàn bộ thời gian",
   "settingsUsageWrappedPeriodYear": "Năm nay",
   "settingsUsageWrappedPicture": "Ảnh Wrapped, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Không thể đọc các con số của bạn. Hãy thử mở lại Wrapped.",
+  "settingsUsageWrappedReadFailed": "Không thể đọc các con số của bạn.",
   "settingsUsageWrappedReading": "Đang đọc các con số của bạn…",
+  "settingsUsageWrappedReasonFailed": "Infinitary gặp lỗi khi đọc chúng.",
+  "settingsUsageWrappedReasonSlow": "Việc đọc mất quá nhiều thời gian nên Infinitary đã dừng lại.",
+  "settingsUsageWrappedReasonStopped": "Phần của Infinitary dùng để đọc chúng đã dừng.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary không thể mở công việc đã lưu của bạn.",
   "settingsUsageWrappedReset": "Đặt lại con số",
   "settingsUsageWrappedRoom": {
     "plural": "count",

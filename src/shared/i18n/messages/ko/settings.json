@@ -3238,8 +3238,12 @@
   "settingsUsageWrappedPeriodAll": "전체 기간",
   "settingsUsageWrappedPeriodYear": "올해",
   "settingsUsageWrappedPicture": "Wrapped 이미지, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "숫자를 읽을 수 없어요. Wrapped를 다시 열어 보세요.",
+  "settingsUsageWrappedReadFailed": "숫자를 읽을 수 없어요.",
   "settingsUsageWrappedReading": "숫자를 읽는 중…",
+  "settingsUsageWrappedReasonFailed": "숫자를 읽는 중에 Infinitary에서 오류가 발생했어요.",
+  "settingsUsageWrappedReasonSlow": "읽는 데 너무 오래 걸려서 Infinitary가 읽기를 중단했어요.",
+  "settingsUsageWrappedReasonStopped": "숫자를 읽는 Infinitary의 부분이 멈췄어요.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary가 저장된 작업을 열 수 없었어요.",
   "settingsUsageWrappedReset": "숫자 초기화",
   "settingsUsageWrappedRoom": {
     "plural": "count",

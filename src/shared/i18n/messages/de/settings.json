@@ -3312,8 +3312,12 @@
   "settingsUsageWrappedPeriodAll": "Gesamte Zeit",
   "settingsUsageWrappedPeriodYear": "Dieses Jahr",
   "settingsUsageWrappedPicture": "Wrapped-Bild, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Deine Zahlen konnten nicht gelesen werden. Öffne Wrapped erneut.",
+  "settingsUsageWrappedReadFailed": "Deine Zahlen konnten nicht gelesen werden.",
   "settingsUsageWrappedReading": "Deine Zahlen werden gelesen …",
+  "settingsUsageWrappedReasonFailed": "Beim Lesen ist in Infinitary ein Fehler aufgetreten.",
+  "settingsUsageWrappedReasonSlow": "Das Lesen hat zu lange gedauert, deshalb hat Infinitary es beendet.",
+  "settingsUsageWrappedReasonStopped": "Der Teil von Infinitary, der sie liest, wurde beendet.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary konnte deine gespeicherte Arbeit nicht öffnen.",
   "settingsUsageWrappedReset": "Zahlen zurücksetzen",
   "settingsUsageWrappedRoom": {
     "plural": "count",

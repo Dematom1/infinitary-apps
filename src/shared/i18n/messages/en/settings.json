@@ -3312,8 +3312,12 @@
   "settingsUsageWrappedPeriodAll": "All time",
   "settingsUsageWrappedPeriodYear": "This year",
   "settingsUsageWrappedPicture": "Wrapped picture, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Couldn't read your numbers. Try opening Wrapped again.",
+  "settingsUsageWrappedReadFailed": "Couldn't read your numbers.",
   "settingsUsageWrappedReading": "Reading your numbers…",
+  "settingsUsageWrappedReasonFailed": "Infinitary hit an error while reading them.",
+  "settingsUsageWrappedReasonSlow": "Reading them took too long, so Infinitary stopped it.",
+  "settingsUsageWrappedReasonStopped": "The part of Infinitary that reads them stopped.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary could not open your saved work.",
   "settingsUsageWrappedReset": "Reset numbers",
   "settingsUsageWrappedRoom": {
     "plural": "count",

@@ -3244,8 +3244,12 @@
   "settingsUsageWrappedPeriodAll": "全期間",
   "settingsUsageWrappedPeriodYear": "今年",
   "settingsUsageWrappedPicture": "Wrappedの画像、{look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "数値を読み込めませんでした。Wrappedを開き直してください。",
+  "settingsUsageWrappedReadFailed": "数値を読み込めませんでした。",
   "settingsUsageWrappedReading": "数値を読み込んでいます…",
+  "settingsUsageWrappedReasonFailed": "読み込み中にInfinitaryでエラーが発生しました。",
+  "settingsUsageWrappedReasonSlow": "読み込みに時間がかかりすぎたため、Infinitaryが停止しました。",
+  "settingsUsageWrappedReasonStopped": "数値を読み込むInfinitaryの部分が停止しました。",
+  "settingsUsageWrappedReasonUnopened": "Infinitaryは保存された作業を開けませんでした。",
   "settingsUsageWrappedReset": "数値をリセット",
   "settingsUsageWrappedRoom": {
     "plural": "count",

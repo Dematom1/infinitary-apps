@@ -167,7 +167,7 @@ function periodStart(period: UsageQuery["period"], now: number): number | null {
 }
 
 /** Wrapped's periods: this calendar year from January 1, or the summary's own. */
-function wrappedStart(period: UsageWrappedQuery["period"], now: number): number | null {
+export function wrappedStart(period: UsageWrappedQuery["period"], now: number): number | null {
   return period === "year"
     ? new Date(new Date(now).getFullYear(), 0, 1).getTime()
     : periodStart(period, now);
@@ -712,22 +712,15 @@ export class UsageStore {
   }
 
   /**
-   * What Usage's Wrapped numbers take from the ledger and the tasks
-   * (`usageWrapped.ts`), by the summary's own rules: the period's first day,
-   * the ledger's total over all work added as the summary adds it, the
-   * ledger's first day, and when each task finished in the period closed.
+   * What Usage's Wrapped numbers take from the ledger (`usageWrapped.ts`),
+   * by the summary's own rules: the total over all work since `since`, added
+   * as the summary adds it, and the first and last day with a record.
    */
-  wrappedBasis(
-    query: UsageWrappedQuery,
-    now: number,
-  ): {
-    since: number | null;
+  wrappedLedger(since: number | null): {
     total: UsageAmount;
     ledgerDays: { first: string | null; last: string | null };
-    closes: number[];
   } {
     this.fold();
-    const since = wrappedStart(query.period, now);
     const total = addUsageAmounts(this.ledgerGroups(since, "all").map(amountOf));
     // One subquery per end, so each reads an end of the day index instead of
     // walking it; all time reads from the empty day, before every date.
@@ -741,7 +734,12 @@ export class UsageStore {
       first: string | null;
       last: string | null;
     };
-    const closes = (
+    return { total, ledgerDays };
+  }
+
+  /** When each task finished at or after `from` closed, oldest first, by the summary's rule (`FINISHED_TASK`). */
+  finishedAt(from: number | null): number[] {
+    return (
       this.db
         .prepare(
           // i18n-exempt: SQL, never shown to a person
@@ -749,9 +747,8 @@ export class UsageStore {
            WHERE ${FINISHED_TASK} AND (@from IS NULL OR closed_at >= @from)
            ORDER BY closed_at`,
         )
-        .all({ from: since }) as { closed_at: number }[]
+        .all({ from }) as { closed_at: number }[]
     ).map((row) => row.closed_at);
-    return { since, total, ledgerDays, closes };
   }
 
   private taskFactsOf(groups: readonly LedgerGroup[]): Map<string, TaskFacts> {

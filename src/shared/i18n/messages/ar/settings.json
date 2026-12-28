@@ -3584,8 +3584,12 @@
   "settingsUsageWrappedPeriodAll": "كل الوقت",
   "settingsUsageWrappedPeriodYear": "هذا العام",
   "settingsUsageWrappedPicture": "صورة Wrapped، {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "تعذّرت قراءة أرقامك. أعد فتح Wrapped.",
+  "settingsUsageWrappedReadFailed": "تعذّرت قراءة أرقامك.",
   "settingsUsageWrappedReading": "جارٍ قراءة أرقامك…",
+  "settingsUsageWrappedReasonFailed": "واجه Infinitary خطأً أثناء قراءتها.",
+  "settingsUsageWrappedReasonSlow": "استغرقت قراءتها وقتًا أطول من اللازم، لذا أوقفها Infinitary.",
+  "settingsUsageWrappedReasonStopped": "توقّف الجزء الذي يقرؤها من Infinitary.",
+  "settingsUsageWrappedReasonUnopened": "تعذّر على Infinitary فتح عملك المحفوظ.",
   "settingsUsageWrappedReset": "إعادة ضبط الأرقام",
   "settingsUsageWrappedRoom": {
     "plural": "count",

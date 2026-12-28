@@ -3380,8 +3380,12 @@
   "settingsUsageWrappedPeriodAll": "Todo o período",
   "settingsUsageWrappedPeriodYear": "Este ano",
   "settingsUsageWrappedPicture": "Imagem do Wrapped, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Não foi possível ler seus números. Abra o Wrapped de novo.",
+  "settingsUsageWrappedReadFailed": "Não foi possível ler seus números.",
   "settingsUsageWrappedReading": "Lendo seus números…",
+  "settingsUsageWrappedReasonFailed": "O Infinitary encontrou um erro ao lê-los.",
+  "settingsUsageWrappedReasonSlow": "A leitura demorou demais, então o Infinitary a interrompeu.",
+  "settingsUsageWrappedReasonStopped": "A parte do Infinitary que os lê parou.",
+  "settingsUsageWrappedReasonUnopened": "O Infinitary não conseguiu abrir seu trabalho salvo.",
   "settingsUsageWrappedReset": "Redefinir números",
   "settingsUsageWrappedRoom": {
     "plural": "count",

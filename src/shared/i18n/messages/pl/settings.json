@@ -3448,8 +3448,12 @@
   "settingsUsageWrappedPeriodAll": "Cały czas",
   "settingsUsageWrappedPeriodYear": "Ten rok",
   "settingsUsageWrappedPicture": "Obraz Wrapped, {look}: {numbers}",
-  "settingsUsageWrappedReadFailed": "Nie udało się odczytać twoich liczb. Spróbuj ponownie otworzyć Wrapped.",
+  "settingsUsageWrappedReadFailed": "Nie udało się odczytać twoich liczb.",
   "settingsUsageWrappedReading": "Odczytywanie twoich liczb…",
+  "settingsUsageWrappedReasonFailed": "Podczas ich odczytu Infinitary napotkał błąd.",
+  "settingsUsageWrappedReasonSlow": "Odczyt trwał zbyt długo, więc Infinitary go zatrzymał.",
+  "settingsUsageWrappedReasonStopped": "Część Infinitary, która je odczytuje, zatrzymała się.",
+  "settingsUsageWrappedReasonUnopened": "Infinitary nie mógł otworzyć twojej zapisanej pracy.",
   "settingsUsageWrappedReset": "Przywróć liczby",
   "settingsUsageWrappedRoom": {
     "plural": "count",
