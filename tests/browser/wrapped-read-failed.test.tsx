@@ -2,7 +2,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { type Answer, type FakeBridge, fakeBridge } from "./bridge";
+import { fakeBridge } from "./bridge";
 import { seededHome } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
@@ -37,69 +37,65 @@ function numbers(query: UsageWrappedQuery): UsageWrapped {
 
 const failed = () => document.querySelector<HTMLElement>("[data-wrapped-failed]");
 const retry = () => document.querySelector<HTMLButtonElement>("[data-wrapped-retry]");
-const reads = (bridge: FakeBridge) => bridge.requests("inf:usage:wrapped").length;
+const drawn = () => document.querySelector("[data-wrapped-shown]");
+const said = () => failed()?.querySelector('[role="alert"]')?.textContent;
 
-/** Opens Wrapped at a home whose record process refuses while `refusing` says so. */
-async function openWrapped(
-  refusing: () => boolean,
-  reason: Answer<"inf:usage:wrapped-refusal"> = { reason: null },
-): Promise<FakeBridge> {
+test("a failed Wrapped read is asked once more by itself, then told with the home's reason and a Try again", async () => {
+  /** How many of the next reads the home's record process refuses. */
+  let refusals = Number.POSITIVE_INFINITY;
+  let knowsReason = true;
   const bridge = fakeBridge(await seededHome());
   bridge.answer("inf:usage:wrapped", (query) => {
-    if (refusing()) throw new Error(REFUSED);
+    if (refusals-- > 0) throw new Error(REFUSED);
     return numbers(query);
   });
-  bridge.answer("inf:usage:wrapped-refusal", reason);
+  bridge.answer("inf:usage:wrapped-refusal", () => {
+    if (!knowsReason) throw new Error("Unknown channel");
+    return { reason: "slow" };
+  });
+  const reads = () => bridge.requests("inf:usage:wrapped").length;
+  const reasonsAsked = () => bridge.requests("inf:usage:wrapped-refusal").length;
+
   await openSize();
   await openWindow(bridge);
   await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
   await userEvent.click(page.getByRole("tab", { name: "Usage", exact: true }));
   await expect.poll(() => document.querySelector("[data-usage-wrapped-open]")).not.toBeNull();
   await userEvent.click(document.querySelector("[data-usage-wrapped-open]") as Element);
-  return bridge;
-}
-
-test("Wrapped reads a failed period once more by itself, then says why and offers Try again, which draws the picture", async () => {
-  let refusing = true;
-  const bridge = await openWrapped(() => refusing, { reason: "slow" });
-
   await expect.poll(() => failed()?.dataset.wrappedFailed).toBe("slow");
-  const said = failed()?.querySelector('[role="alert"]')?.textContent;
-  expect(said).toContain(m.settingsUsageWrappedReadFailed());
-  expect(said).toContain(m.settingsUsageWrappedReasonSlow());
+  expect(said()).toBe(m.settingsUsageWrappedReadFailed() + m.settingsUsageWrappedReasonSlow());
   expect(document.body.textContent).not.toContain(REFUSED);
-  expect(reads(bridge)).toBe(2);
 
+  // Reads are counted from Try again on: React's development build mounts a
+  // view twice, so opening it asks once more than the app does.
+  let before = reads();
+  let askedBefore = reasonsAsked();
   // By the keyboard: the button leaves with the failure, and focus stays in the view.
-  refusing = false;
   retry()?.focus();
   await userEvent.keyboard("{Enter}");
-  await expect.poll(() => document.querySelector("[data-wrapped-shown]")).not.toBeNull();
-  expect(failed()).toBeNull();
-  expect(reads(bridge)).toBe(3);
+  await expect.poll(reasonsAsked).toBe(askedBefore + 1);
+  await expect.poll(() => failed()?.dataset.wrappedFailed).toBe("slow");
+  expect(reads()).toBe(before + 2);
   expect(document.activeElement?.closest("[data-wrapped-view]")).not.toBeNull();
-  expect(bridge.unanswered).toEqual([]);
-});
 
-test("a read that fails once draws the picture on the view's own second read, with nothing said", async () => {
-  let refusals = 1;
-  const bridge = await openWrapped(() => refusals-- > 0);
-  await expect.poll(() => document.querySelector("[data-wrapped-shown]")).not.toBeNull();
-  expect(reads(bridge)).toBe(2);
+  // A read that fails once draws on the view's own second read, with nothing said.
+  refusals = 1;
+  before = reads();
+  askedBefore = reasonsAsked();
+  await userEvent.click(retry() as Element);
+  await expect.poll(drawn).not.toBeNull();
+  expect(reads()).toBe(before + 2);
   expect(failed()).toBeNull();
-  expect(bridge.requests("inf:usage:wrapped-refusal")).toEqual([]);
-});
+  expect(reasonsAsked()).toBe(askedBefore);
 
-test("a first mate too old to say why leaves the reason out and still offers Try again", async () => {
-  const bridge = await openWrapped(
-    () => true,
-    () => {
-      throw new Error("Unknown channel");
-    },
+  // A first mate too old to say why: the reason is left out, and Try again stays.
+  refusals = Number.POSITIVE_INFINITY;
+  knowsReason = false;
+  await userEvent.click(
+    page.getByRole("radio", { name: m.settingsUsageWrappedPeriod30d(), exact: true }),
   );
-  await expect.poll(() => bridge.requests("inf:usage:wrapped-refusal").length).toBe(1);
-  await expect.poll(retry).not.toBeNull();
-  expect(failed()?.querySelector('[role="alert"]')?.textContent).toBe(
-    m.settingsUsageWrappedReadFailed(),
-  );
+  await expect.poll(reasonsAsked).toBe(askedBefore + 1);
+  await expect.poll(said).toBe(m.settingsUsageWrappedReadFailed());
+  expect(retry()).not.toBeNull();
+  expect(bridge.unanswered).toEqual([]);
 });
