@@ -278,8 +278,9 @@ function wordsLines(path: string, text: string, changed: readonly number[]): (st
   return changed.map((line) => {
     const at = lines[line - 1]?.trim() ?? "";
     if (quietLine(at)) return "";
+    // A message's function, or its line in the fills table: name and tabs, or a dictionary entry in an earlier version.
     if (path === PHONE_MESSAGES_PATH)
-      return /^public static func `?(\w+)`?\(/.exec(at)?.[1] ?? /^"(\w+)": /.exec(at)?.[1];
+      return (/^public static func `?(\w+)`?\(/.exec(at) ?? /^(\w+)(?:\t|$)/.exec(at) ?? /^"(\w+)": /.exec(at))?.[1];
     if (!path.endsWith("dict")) return /^"(\w+)" = /.exec(at)?.[1];
     // A plural message is the dictionary after its name, two spaces in.
     for (let each = line; each >= 1; each--) {
