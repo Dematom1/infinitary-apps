@@ -187,7 +187,7 @@ export class EndedCards {
     line: Pick<CardEnded, "line" | "said">,
     only?: "unsent",
   ): Card | undefined {
-    return this.keep(left, { by: "host", at, ...line }, only);
+    return this.keep(only ? left : { shown: left.shown }, { by: "host", at, ...line }, only);
   }
 
   /** The one keep rule. The draft goes back only after the row is marked ended, which is what its writer takes. */
