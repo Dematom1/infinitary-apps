@@ -113,6 +113,7 @@ export const ANDROID_PARTS = [
   { name: "cards-media", test: "com.getinfinitary.app.journeys.CardsMediaJourney", iphone: "cards-media" },
   { name: "cards-top-bar", test: "com.getinfinitary.app.journeys.CardsTopBarJourney", iphone: "cards-top-bar" },
   { name: "cards-revised-scroll", test: "com.getinfinitary.app.journeys.CardsRevisedScrollJourney", iphone: "cards-revised-scroll" },
+  { name: "cards-end", test: "com.getinfinitary.app.journeys.CardsEndJourney", iphone: "cards-end" },
   { name: "cards-merge", test: "com.getinfinitary.app.journeys.CardsMergeJourney", iphone: "cards-merge" },
   { name: "cards-swipe", test: "com.getinfinitary.app.journeys.CardsSwipeJourney", iphone: "cards-swipe", owns: [CARD_BODY, SETTINGS_SCRIPT], devices: ["tablet"], why: "Swipe to decide runs on the tablet too, where the deck sits in the wide layout's narrower card column and its 160 dp decide cap and menu lay out beside the sidebar" },
   { name: "cards-revise", test: "com.getinfinitary.app.journeys.CardsReviseJourney", iphone: "cards-revise" },

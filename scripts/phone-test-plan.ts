@@ -119,6 +119,8 @@ export const PHONE_PARTS = [
   { name: "cards-top-bar", test: "testCardTopBar", photos: false },
   // INF-6865: a long card revised in place into folded sections while read at its end still scrolls to its choices.
   { name: "cards-revised-scroll", test: "testRevisedCardScrollsToItsChoices", photos: false },
+  // INF-20685: a long note scrolled to its end, slowly and by a fast swipe, with and without a row under the top bar.
+  { name: "cards-end", test: "testCardEnd", photos: false },
   // INF-2820 piece 2: the phone's own project focus, picked from Filter, narrows Tasks, its tag row, Activity and messages.
   { name: "project-filter", test: "testProjectFilter", photos: false, keys: true, devices: ["ipad"], why: "on its side the iPad keeps the release note's hero pair, Tasks narrowed under the focus row beside the wide layout's sidebar" },
   // INF-2820 piece 3: the phone's project focus holds other projects' cards off Home until All projects or a notice's tap.

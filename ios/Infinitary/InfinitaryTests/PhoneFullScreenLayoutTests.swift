@@ -242,6 +242,45 @@ import XCTest
         try await leaves(0, atEndLess: 0)
     }
 
+    /// A 2,437-point note read on an iPhone 17 Pro, as its scroller reported it: 1,767 points of travel while the chrome is
+    /// aside, 90 of them the end zone, reached by a coast of 45 points a frame.
+    private func reading(to left: Double) -> PhoneMessageContext {
+        let context = PhoneMessageContext()
+        context.besideRow = true; context.rowHeight = 64; context.bottomSafe = 34
+        context.readerScrolls = true
+        var offset = 0.0
+        while offset < 1_767 - left {
+            context.chromeScrolled(offset: offset, travel: context.chromeHidden ? 1_767 : 1_821, zone: 90)
+            offset += 45
+        }
+        context.chromeScrolled(offset: 1_767 - left, travel: 1_767, zone: 90)
+        return context
+    }
+
+    /// The captain: "if i just swipe really quickly which causes a big scroll momentum, and the scroll auto reaches the
+    /// end, the whole UI will "bounce" a bit". The bar and the room under the words move only once the coast is over: moved
+    /// under it, UIKit carries the words past their new end and pulls them back in one frame.
+    func testACoastIntoTheEndMovesTheChromeOnlyOnceItRests() {
+        let context = reading(to: 0)
+        XCTAssertTrue(context.chromeHidden, "The top bar and the room under the words moved while the words still coasted")
+        XCTAssertEqual(context.chromeRide, 1, "The row and the foot are all the way in as the words reach their end")
+        context.readerScrolls = false
+        XCTAssertFalse(context.chromeHidden, "At rest at the end everything is back")
+    }
+
+    /// The captain: "when the scroll reaches near the bottom, there's a weird state where the UI doesn't look quite right".
+    /// Their picture is a note at rest 40 points from its end, its row and its choices part way in.
+    func testAScrollThatRestsNearTheEndLeavesNothingPartWay() {
+        for left in [80.0, 40, 14, 2] {
+            let context = reading(to: left)
+            context.readerScrolls = false
+            XCTAssertFalse(context.chromeHidden, "At rest \(left) points from the end, the row stands \(context.chromeRide) of the way in")
+        }
+        let reading = reading(to: 600)
+        reading.readerScrolls = false
+        XCTAssertTrue(reading.chromeHidden, "A rest in the middle of the words keeps the room for reading")
+    }
+
     /// Panels on an iPhone 16 Pro, 393 by 852 points: a 59-point window top, the 54-point bar that leaves with reading and
     /// a 39-point foot, which leave the column 700 points.
     private func panelsTop(line: CGFloat = 0) -> PhonePanelsTop {

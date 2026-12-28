@@ -1190,7 +1190,8 @@ the bottom row and the card's pinned foot,
 and the card runs from the status bar to 8 points above the screen's edge.
 24 points of upward scroll,
 a flick upward of 600 points a second or more (the move between two readings over the time between them),
-reaching the card's top or its end,
+reaching the card's top,
+coming to rest at its end,
 a tap on the card's head,
 a card change,
 the message box or a control taking focus,
@@ -1200,6 +1201,12 @@ Near the end of the words the card's content runs on by the pinned foot's height
 and the foot and the row ride back in with the scroll,
 the card's bottom edge rising with them,
 so the foot's top meets the last line at the end.
+While a finger or a coast still moves the words there only that ride moves,
+and the top bar waits for them to rest (`PhoneChrome.rested`):
+shown under a coast,
+it moved the words' end while they ran at it.
+Words that rest part way through the ride go on to their end as everything comes back (`PhoneWordsHold.carry`),
+so no scroll rests with the foot cut by the card's edge.
 As the chrome returns there,
 that room stays until the return's own move ends (`PhoneMessageContext.chromeEndRoom`),
 so a reader at the end keeps the last line in place and the choices in view.
@@ -2376,6 +2383,9 @@ refused an undeclared read and view,
 kept as drawn once ended on screen or beside the shown card,
 and showing its author's words as a past card,
 INF-5531),
+`cards-end` (a long note scrolled to its end slowly and by a fast swipe,
+with and without a focused project's row under the top bar,
+its button whole wherever the bars are back),
 `cards-copy` (a tap on a card's Copy putting its whole block of text to take out on the clipboard,
 pasted into the card's reply field to read it,
 outside request #501),

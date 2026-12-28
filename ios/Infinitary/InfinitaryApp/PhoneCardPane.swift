@@ -282,6 +282,9 @@ struct PhoneCardPane: View {
     /// so the keyboard its focus raises, which shortens the stage, never reshapes the frame; the shape settles once it closes.
     func shapeFrame() {
         // A pane still being built has not measured its foot, which would read as one that fits.
+        // The shape is the rest layout's: measured in the taller room of reading, a foot that rest leaves after the words was
+        // pinned, drawn over them part way up the card's edge, and moved back at the end.
+        if tucked && (messageContext.chromeHidden || messageContext.chromeEndRoom) { return }
         guard desk.built == .whole, paneHeight > 0, replyFocus == nil, secretFocus == nil, pick == nil else { return }
         let pins = barHeight + footHeight <= paneHeight * Self.pinShare
         let measured = [paneHeight, barHeight, footHeight].map { $0.rounded() }
@@ -350,6 +353,7 @@ struct PhoneCardPane: View {
         .clipShape(PhonePaneClip(clips: (showsBack ? backHeight : surfaceHeight) > paneHeight + 0.5))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
         .onChange(of: [paneHeight, barHeight, footHeight]) { shapeFrame() }
+        .onChange(of: tucked && messageContext.chromeEndRoom) { _, reading in if !reading { shapeFrame() } }
         .onChange(of: backMounted) { _, mounted in if !mounted { footHeight = footMeasured } }
         .onChange(of: replyFocus == nil) { _, unfocused in if unfocused { shapeFrame() } }
         .onChange(of: secretFocus == nil) { _, unfocused in if unfocused { shapeFrame() } }
@@ -527,6 +531,7 @@ struct PhoneCardPane: View {
         // INF-2568, the captain: "scrolling a card should dismiss the keyboard if keyboard is up".
         if phase == .interacting && messageContext.keyboardUp { dismissPhoneKeyboard() }
         if shown {
+            if phase == .tracking || phase == .interacting { frontHold.endCarry() }
             messageContext.readerScrolls = phase == .tracking || phase == .interacting || phase == .decelerating
         }
     }
@@ -616,7 +621,7 @@ struct PhoneCardPane: View {
                 // stepped the chrome aside, a tap on the strip under the card's edge pressed the thread's line scrolled
                 // out of sight below it and turned the card over. Taps reach only what the scroller shows.
                 .contentShape(Rectangle())
-                .contentMargins(.bottom, tucked && messageContext.chromeEndRoom ? endZone : 0, for: .scrollContent)
+                .contentMargins(.bottom, tucked && messageContext.chromeEndRoom ? endZone + returnRoom : 0, for: .scrollContent)
                 .scrollPosition($voicePosition)
                 // The captain's full-screen cards: the top bar's leaving or return moves the stage's top, and the side
                 // that shows scrolls by as much frame by frame, under a finger, in a coast or at rest, so the words being
@@ -627,8 +632,19 @@ struct PhoneCardPane: View {
                     // a hold then carried the words on to their end, past the field.
                     guard tucked, replyFocus != .face, !showsBack || backScroll.offset < backScroll.end - 1 else { return }
                     messageContext.chromeSettles()
-                    (showsBack ? backHold : frontHold).hold(by: shift.by, for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
+                    (showsBack ? backHold : frontHold).hold(by: shift.by, follows: !messageContext.chromeBarMoving,
+                                                                  for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
                         messageContext.chromeSettled()
+                    }
+                }
+                // Words that rest inside the end zone go on to their end as everything comes back, so the choices stand whole.
+                .onChange(of: messageContext.endShift) { _, shift in
+                    if tucked && !showsBack { frontHold.carry(by: shift.by, for: messageContext.chromeSeconds(hiding: false)) }
+                }
+                // The bar's leaving or return moves the scroller's top in one step, so the words move in that same frame.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { old, new in
+                    if tucked, messageContext.chromeBarMoving, replyFocus != .face {
+                        (showsBack ? backHold : frontHold).edgeMoved(by: new - old)
                     }
                 }
                 // The captain's full-screen cards: each reading of the shown card's words feeds the chrome's rule.
@@ -710,7 +726,9 @@ struct PhoneCardPane: View {
         // height unchanged, so the card that becomes shown sets them too, not only a change of its height. SwiftUI runs this
         // action once a frame and drops a second change in the same frame, as when the choices move into the scroller and
         // the scroller's content height then arrives, so the edges take the height read once the frame's updates are done.
-        .onChange(of: edgeHeight, initial: true) { DispatchQueue.main.async { if let height = edgeHeight { row.height = height } } }
+        .onChange(of: edgeHeight, initial: true) { DispatchQueue.main.async { if let height = edgeHeight { row.height = height - edgeRise } } }
+        // The cards behind end at the card's drawn edge, which rises with the end zone's ride.
+        .onChange(of: edgeRise) { _, rise in if shown, let height = edgeHeight { row.height = height - rise } }
     }
     var noteState: [PhoneJSON] { [.bool(pointAt), .array(notes), pick?.note ?? .null, .bool(takesNotes)] }
 

@@ -112,6 +112,7 @@
   "InfinitaryUITests/PhoneJourney/testCardChoiceCarries",
   "InfinitaryUITests/PhoneJourney/testCardDiagramCover",
   "InfinitaryUITests/PhoneJourney/testCardDrafts",
+  "InfinitaryUITests/PhoneJourney/testCardEnd",
   "InfinitaryUITests/PhoneJourney/testCardFiles",
   "InfinitaryUITests/PhoneJourney/testCardForm",
   "InfinitaryUITests/PhoneJourney/testCardLiveReads",

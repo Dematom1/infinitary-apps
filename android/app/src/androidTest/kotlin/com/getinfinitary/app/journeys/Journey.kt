@@ -574,6 +574,16 @@ abstract class Journey {
         return requireVisible(selector, why)
     }
 
+    /** Picks `id` (a project's id, or `all`) in the Filter sheet, which closes on the pick. */
+    protected fun pickInFilter(id: String) {
+        tap(By.res("project-filter"))
+        requireVisible(By.res("filter-sheet"), "Filter opens")
+        val row = By.res("filter-$id")
+        // A small screen shows the sheet's first rows alone.
+        sheetRow(row, "the Filter sheet's row for $id").tapWhenStill()
+        if (!waitForGone(row)) fail("A pick closes the sheet\n${dump()}")
+    }
+
     /**
      * Moves the open Filter sheet a step down its rows, as a person's quick swipe up does: it first raises a half-open
      * sheet, then scrolls its rows. A fling, since Material's half-open sheet settles back after a drag that stops

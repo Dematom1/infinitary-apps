@@ -138,6 +138,9 @@ extension EnvironmentValues {
     private(set) var chromeEndRoom = false
     /// The top bar, and the lines under it, have stepped aside.
     private(set) var chromeBarHidden = false
+    /// The line under the top bar is out. It follows the bar's own room (`homeTopChanged`), outside the chrome's animation: in
+    /// it, the card's top was drawn 40 points past its place and came back.
+    private(set) var chromeLineHidden = false
     /// At the end of the words, how far the row and the foot have ridden back in, 0 to 1; it follows the finger.
     private(set) var chromeRide: Double = 0
     /// The rest layout's overflow, read while the chrome shows; the chrome's own moves change what the scroller reads.
@@ -205,6 +208,7 @@ extension EnvironmentValues {
     func chromeScrolled(offset: Double, travel: Double, zone: Double) {
         let now = CACurrentMediaTime()
         defer { lastReading = (offset, now) }
+        lastWords = .init(offset: offset, travel: travel, overflow: restOverflow, zone: zone, lift: topLift)
         guard besideRow, !keyboardUp, chromeSettling == 0 else { return }
         // The app's own scrolls are no reader's travel. Even after the bar's scroll reports done, the scroller can read a
         // last frame far off its target and then the target, which counted as a 130 point upward run that showed the chrome.
@@ -216,7 +220,26 @@ extension EnvironmentValues {
     }
     @ObservationIgnored private var lastReading: (offset: Double, at: CFTimeInterval)?
     /// The shown card's scroller is under the reader's finger or coasting from it, as its scroll phase says.
-    @ObservationIgnored var readerScrolls = false
+    @ObservationIgnored var readerScrolls = false {
+        didSet { if oldValue && !readerScrolls { chromeRested() } }
+    }
+    /// The last reading, kept while the chrome's own scroll is under way too.
+    @ObservationIgnored private(set) var lastWords: PhoneChrome.Reading?
+    /// The top bar is leaving or coming back. Told by the clock: an animation that finds nothing to move says it completed
+    /// before the bar's own room has changed.
+    var chromeBarMoving: Bool { CACurrentMediaTime() < barMovesUntil }
+    @ObservationIgnored private var barMovesUntil: CFTimeInterval = 0
+
+    /// How far short of their end the words rested inside the end zone, each time they do: the shown card carries them on.
+    private(set) var endShift = PhoneTopShift()
+    /// The reader's scroll came to rest.
+    private func chromeRested() {
+        guard besideRow, !keyboardUp, chromeSettling == 0, chromeHidden else { return }
+        chrome { $0.rested() }
+        guard !chromeHidden, let lastWords else { return }
+        let left = lastWords.travel - lastWords.offset
+        if left > PhoneChrome.endSlack { endShift = PhoneTopShift(count: endShift.count + 1, by: left) }
+    }
 
     /// The card's own scrolls by the room the top bar leaves or takes back that are still under way. They run over the
     /// chrome's animation, one reading a frame, so the rule reads none of them: counted, the 54 or so points of a hide's
@@ -226,7 +249,13 @@ extension EnvironmentValues {
     /// One of those scrolls ended: the next reading measures travel from where it left the words.
     func chromeSettled() {
         chromeSettling = max(0, chromeSettling - 1)
-        if chromeSettling == 0 { chrome { $0.rebase() } }
+        guard chromeSettling == 0 else { return }
+        chrome { $0.rebase() }
+        // A hide close to the end: the readings its own scroll swallowed are made up once.
+        if chromeHidden, let lastWords {
+            chrome { $0.scrolled(lastWords) }
+            if !readerScrolls { chromeRested() }
+        }
     }
 
     /// How far the words' offset drops when the top bar steps aside: Home's top inset while the bar shows, less the
@@ -246,7 +275,13 @@ extension EnvironmentValues {
             topShift = PhoneTopShift(count: topShift.count + 1, by: top - old)
         }
         homeTop = top; self.windowTop = windowTop
+        lineFollowsBar()
         if !chromeBarHidden { topLift = Double(max(0, top - windowTop)) }
+    }
+
+    private func lineFollowsBar() {
+        guard chromeLineHidden != chromeBarHidden else { return }
+        withTransaction(Transaction()) { chromeLineHidden = chromeBarHidden }
     }
 
     /// The curve every chrome move takes: stepping aside over `--dur-med`, coming back over `--dur-quick`, both a fade
@@ -270,12 +305,26 @@ extension EnvironmentValues {
             if ride != chromeRide { chromeRide = ride }
             return
         }
+        if barHidden != chromeBarHidden { barMovesUntil = CACurrentMediaTime() + chromeSeconds(hiding: hidden) + 0.3 }
         if hidden { chromeEndRoom = true }
+        chromeMoves += 1
+        let move = chromeMoves, ends = CACurrentMediaTime() + chromeSeconds(hiding: hidden)
         withAnimation(chromeAnimation(hiding: hidden), completionCriteria: .removed) {
             chromeHidden = hidden; chromeBarHidden = barHidden; chromeRide = ride
         } completion: { [weak self] in
-            if let self, !self.chromeHidden { self.chromeEndRoom = false }
+            // With a line under the bar SwiftUI at times says a return completed in its first frame. The room under the words
+            // then left before the edges had moved, and UIKit pulled words at their end back by all of it, 90 points.
+            let left = ends - CACurrentMediaTime()
+            guard left > 0 else { self?.chromeMoved(move); return }
+            Task { try? await Task.sleep(for: .seconds(left)); self?.chromeMoved(move) }
         }
+    }
+    @ObservationIgnored private var chromeMoves = 0
+    /// A move of the chrome ended, unless a later one took its place.
+    private func chromeMoved(_ move: Int) {
+        guard move == chromeMoves else { return }
+        if !chromeHidden { chromeEndRoom = false }
+        lineFollowsBar()
     }
     /// The captain's Approve and build on comfortable Apple Pencil input: where the Pencil's move rule puts the message
     /// box (`PhonePencilPlacement`), and when a touch last came down and whether it was the Pencil, so a field's focus
@@ -449,6 +498,10 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             && messageContext.cardShown && composer != nil && !maximized
             // The pager's own width, the same under the card or in the pill, so the answer cannot flip as it moves.
             && (session.call.on ? messageContext.rowFitsInCall : messageContext.rowFits)
+    }
+    /// The line under the bar steps aside with it.
+    private var lineStepsAside: Bool {
+        (shown == .home && messageContext.chromeLineHidden) || (shown == .panels && messageContext.panelsBarHidden)
     }
     /// The top bar steps aside: on Home while a card is read, on Panels while a panel is read.
     private var barStepsAside: Bool {
@@ -760,7 +813,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         content()
             .safeAreaInset(edge: .top, spacing: 0) {
                 // The focused project's row and the sample's line belong to the top bar, and step aside with it.
-                if !(barStepsAside && shown == tab) { VStack(spacing: 0) {
+                if !(lineStepsAside && shown == tab) { VStack(spacing: 0) {
                     if session.call.on && callCovered { PhoneCallChip(call: session.call).padding(.bottom, PhoneTheme.space2) }
                     reachLine(tab)
                     // INF-2820 piece 2: the focused project's row, under the reach line, across the sidebar and the stage.
