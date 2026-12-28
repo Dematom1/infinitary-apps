@@ -46,7 +46,7 @@ extension PhoneJourney {
         let left = { body.frame.maxY - end }
         /// What a rest with the bars back must hold.
         let standsWhole = { (gesture: String) in
-            self.waitForSteadyTarget(scroll)
+            waitForSteadyTarget(scroll)
             if abs(left()) > 2 { say("\(gesture) brought the bars back \(left()) points short of the end") }
             if !waitForPhonePress(self.app.textFields["message-box"], timeout: 5) { say("\(gesture) brought the top bar back without the bottom row") }
             if !done.isHittable || done.frame.maxY > scroll.frame.maxY + 0.5 {
