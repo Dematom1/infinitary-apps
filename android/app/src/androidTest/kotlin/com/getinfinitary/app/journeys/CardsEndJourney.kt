@@ -1,6 +1,7 @@
 package com.getinfinitary.app.journeys
 
 import android.graphics.Point
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -45,13 +46,27 @@ class CardsEndJourney : CardLayoutJourney() {
     private fun cardEndProblems(step: String, card: Listed): List<String> {
         val problems = mutableListOf<String>()
         fun say(words: String) { problems += "$step: $words" }
-        fun barBack(timeout: Long) = device.wait(Until.hasObject(By.res("settings-button")), timeout) == true
+        /**
+         * Whether the top bar stands once the gesture's move is over. A leaving bar stays in the screen's tree while it
+         * slides away and a returning one starts only after the words rest, so its answer has to hold for a second.
+         */
+        fun barBack(): Boolean {
+            CardNodes.awaitSettled()
+            var stands = device.hasObject(By.res("settings-button"))
+            var since = SystemClock.uptimeMillis()
+            check(CardNodes.waitUntil(10_000) {
+                val now = device.hasObject(By.res("settings-button"))
+                if (now != stands) { stands = now; since = SystemClock.uptimeMillis() }
+                SystemClock.uptimeMillis() - since >= 1_000
+            }) { "The top bar never stopped coming and going" }
+            return stands
+        }
         fun lastLine(): Int? = runCatching { device.findObject(By.textStartsWith(LAST_LINE))?.visibleBounds?.top }.getOrNull()
         // The bars' own return is no scroll `awaitSettled` waits for.
         fun restingLine(): Int? = runCatching { stableTarget(interval = 250, timeout = 5_000) { lastLine() } }.getOrNull()
 
         settle(card, up = true)
-        if (!barBack(5_000)) return listOf("$step: the top bar never came back at the end\n${dump()}")
+        if (!barBack()) return listOf("$step: the top bar never came back at the end\n${dump()}")
         val end = restingLine() ?: return listOf("$step: the last line is out of sight at the end\n${dump()}")
         fun left(line: Int?) = line?.let { (it - end) / density }
         /** What a rest with the bars back must hold. */
@@ -73,8 +88,7 @@ class CardsEndJourney : CardLayoutJourney() {
             val travel = if (lastLine() == null) area.height() / 4 else dp(34f).toInt()
             val from = area.centerY() + travel / 2
             device.swipe(arrayOf(Point(x, from), Point(x, from - travel), Point(x, from - travel)), 40)
-            CardNodes.awaitSettled()
-            ended = barBack(1_500)
+            ended = barBack()
             if (ended) break
             val left = left(lastLine())
             if (left != null && left < 65f) say("a slow drag rested $left dp short of the end with the bars away")
@@ -88,8 +102,7 @@ class CardsEndJourney : CardLayoutJourney() {
         ended = false
         for (attempt in 0 until 12) {
             device.swipe(x, area.top + area.height() * 4 / 5, x, area.top + area.height() / 5, FAST_STEPS)
-            CardNodes.awaitSettled()
-            ended = barBack(2_000)
+            ended = barBack()
             if (ended) break
         }
         if (ended) standsWhole("a fast swipe") else say("fast swipes never brought the bars back")

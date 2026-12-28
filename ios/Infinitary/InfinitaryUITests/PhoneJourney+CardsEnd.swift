@@ -44,9 +44,14 @@ extension PhoneJourney {
         waitForSteadyTarget(scroll)
         let end = body.frame.maxY
         let left = { body.frame.maxY - end }
+        // A leaving bar is still there while it slides away, so its presence counts once the card holds still.
+        let barsBack = { () -> Bool in
+            guard tabs.waitForPresence(timeout: 2) else { return false }
+            waitForSteadyTarget(scroll)
+            return tabs.exists
+        }
         /// What a rest with the bars back must hold.
         let standsWhole = { (gesture: String) in
-            waitForSteadyTarget(scroll)
             if abs(left()) > 2 { say("\(gesture) brought the bars back \(left()) points short of the end") }
             if !waitForPhonePress(self.app.textFields["message-box"], timeout: 5) { say("\(gesture) brought the top bar back without the bottom row") }
             if !done.isHittable || done.frame.maxY > scroll.frame.maxY + 0.5 {
@@ -62,7 +67,7 @@ extension PhoneJourney {
             dragInCardMargin(scroll, from: scroll.frame.minY + scroll.frame.height * 0.8,
                              by: near ? -34 : -min(left() - 110, scroll.frame.height * 0.6),
                              speed: near ? phoneNoGlideSpeed : left() > 700 ? 300 : 60)
-            ended = tabs.waitForPresence(timeout: 1.5)
+            ended = barsBack()
             if !ended && left() < 75 { say("a slow drag rested \(left()) points short of the end with the bars away") }
         }
         if ended { standsWhole("a slow drag") } else { say("slow drags never brought the bars back") }
@@ -77,7 +82,7 @@ extension PhoneJourney {
         for _ in 0..<10 where !ended {
             start.press(forDuration: 0.02, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -scroll.frame.height * 0.6)),
                         withVelocity: XCUIGestureVelocity(rawValue: 3500), thenHoldForDuration: 0)
-            ended = tabs.waitForPresence(timeout: 2)
+            ended = barsBack()
         }
         if ended { standsWhole("a fast swipe") } else { say("fast swipes never brought the bars back") }
         picture("card-end \(step), fast")
