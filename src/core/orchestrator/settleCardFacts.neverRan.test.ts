@@ -71,17 +71,17 @@ describe("a sent-back change's checks that never ran", () => {
 
   // The strip is refreshed while it is read, and the frame's bridge closes an opened fold unless it
   // carries the same `data-inf-disclosure` before and after (`morphAttributes`, frameScript.ts).
-  it("gives every fold a name of its own that another send-back leaves as it was", () => {
+  it("gives the reasons and every fold in them a name of its own that another send-back leaves as it was", () => {
     const names = (html: string) =>
-      [...html.matchAll(/<details(?! class="inf-foot-why")([^>]*)>/g)].map(
+      [...html.matchAll(/<details([^>]*)>/g)].map(
         ([, attributes = ""]) => /data-inf-disclosure="([^"]+)"/.exec(attributes)?.[1],
       );
     const once = names(strip(SENT_BACK));
-    expect(once).toHaveLength(16);
+    expect(once).toHaveLength(17);
     expect(once).not.toContain(undefined);
     const again = { ...SENT_BACK, reason: "It broke again.", at: NOW - 600_000 };
     const twice = names(strip(SENT_BACK, again));
-    expect(twice.slice(0, 16)).toEqual(once);
-    expect(new Set(twice).size).toBe(32);
+    expect(twice.slice(0, 17)).toEqual(once);
+    expect(new Set(twice).size).toBe(33);
   });
 });
