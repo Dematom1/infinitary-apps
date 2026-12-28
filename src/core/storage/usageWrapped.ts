@@ -63,7 +63,7 @@ export type WrappedStepAnswer = WrappedParts[keyof WrappedParts];
 export type WrappedStepRead = (step: WrappedStep) => WrappedStepAnswer | Promise<WrappedStepAnswer>;
 
 /** How much one step of crew time and of decisions reads. */
-export const WRAPPED_STEP_SIZES = { records: 50_000, cards: 1_000 };
+export const WRAPPED_STEP_SIZES = { records: 50_000, cards: 250 };
 
 /**
  * One period's Wrapped numbers, read a step at a time so that no single
