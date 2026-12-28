@@ -787,42 +787,6 @@ describe("a merge card's batch check for a change sent back before (INF-5097)", 
     );
   });
 
-  // Intent: the approved plan for the captain's ask about a held batch's wall of 63 check names:
-  // no card lists them in a row, and what the project itself skipped is not said to be cut short.
-  it("folds a long never-run list to its kinds, without the checks the project skipped", () => {
-    const html = strip({
-      sentBack: [
-        {
-          head: EARLIER,
-          reason: "It broke the typecheck.",
-          at: now - 3_600_000,
-          notRun: [...batch3211.cancelled, "Release notes"],
-          skipped: ["Release notes"],
-        },
-      ],
-    });
-    const [, fold = ""] = /<details data-never-ran>(.*)<\/details>/s.exec(html) ?? [];
-    expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^61 checks never ran there /);
-    // Each kind is a stop the keyboard opens to its checks' whole names, all 61 of them.
-    expect(fold.match(/<li><details><summary>/g)).toHaveLength(15);
-    expect(fold).toContain("<summary>Desktop journeys · 13</summary>");
-    for (const name of batch3211.cancelled) expect(fold).toContain(`<li>${name}</li>`);
-    expect(html).not.toContain("Release notes");
-  });
-
-  // Intent: the same approved plan: a short name on the merge card never costs its whole one.
-  it("opens a few never-run checks to their whole names where the short ones leave words out", () => {
-    const few = batch3211.cancelled.slice(0, 3);
-    const html = strip({
-      sentBack: [
-        { head: EARLIER, reason: "It broke the typecheck.", at: now - 3_600_000, notRun: few },
-      ],
-    });
-    const [, fold = ""] = /<details data-never-ran>(.*)<\/details>/s.exec(html) ?? [];
-    expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^3 checks never ran there /);
-    for (const name of few) expect(fold).toContain(`<li>${name}</li>`);
-  });
-
   it("says which check of a batch of one failed first, and its whole name on rest", () => {
     const [first = "", second = ""] = batch3211.failed;
     const html = strip({

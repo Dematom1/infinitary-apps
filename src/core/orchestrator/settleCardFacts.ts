@@ -1576,7 +1576,7 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
         : `${escapeCardText(entry.change)}: `
       : "";
     const cut = entry.notRun?.filter((name) => !entry.skipped?.includes(name));
-    const never = !cut ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}` : neverRanThere(cut);
+    const never = !cut ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}` : neverRanThere(cut, `never-ran-${entry.at}`);
     return `<li>${change}${escapeCardText(entry.reason)}${never}</li>`;
   });
   return `<details class="inf-foot-why" data-history="batch">${saidMark(BATCH_CHECK_SAID.sentBackSummary(entries.length), "summary")}<ul>${items.join("")}</ul></details>`;
@@ -1585,9 +1585,10 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
 /**
  * The batch's checks that never ran on a sent-back version: a few on the line itself where their
  * short names are whole, and otherwise a count that opens to their kinds, and a kind to its whole
- * names, so no reader meets a wall of names and the keyboard reaches each whole one.
+ * names, so no reader meets a wall of names and the keyboard reaches each whole one. `identity`
+ * is this send-back's in every reading: a refresh of the strip keeps an opened fold open by it.
  */
-function neverRanThere(names: readonly string[]): string {
+function neverRanThere(names: readonly string[], identity: string): string {
   if (names.length === 0) return "";
   const short = shortCheckNames(names);
   if (names.length <= CHECK_ROWS && names.every((name) => short.get(name) === name))
@@ -1597,9 +1598,10 @@ function neverRanThere(names: readonly string[]): string {
     const row = `${escapeCardText(kind)}${many}`;
     if (members.every(({ name }) => name === kind)) return `<li>${row}</li>`;
     const whole = members.map(({ name }) => `<li>${escapeCardText(name)}</li>`).join("");
-    return `<li><details><summary>${row}</summary><ul>${whole}</ul></details></li>`;
+    const own = escapeCardText(`${identity}-${kind}`);
+    return `<li><details data-inf-disclosure="${own}"><summary>${row}</summary><ul>${whole}</ul></details></li>`;
   });
-  return `<details data-never-ran>${saidMark(BATCH_CHECK_SAID.neverRanCount(names.length), "summary")}<ul>${kinds.join("")}</ul></details>`;
+  return `<details data-never-ran data-inf-disclosure="${identity}">${saidMark(BATCH_CHECK_SAID.neverRanCount(names.length), "summary")}<ul>${kinds.join("")}</ul></details>`;
 }
 
 /** A line under the status line saying why a state needs the captain, in the open. */
