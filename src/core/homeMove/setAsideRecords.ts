@@ -84,7 +84,7 @@ export type ClaudeClient = {
    * computer it asks that one, and its folder here is only a copy.
    */
   cleansHere?: (taskId: string) => boolean;
-  /** Whether a first mate lives here or is arriving, whose own app then cleans; absent where the pass is that app's. */
+  /** Whether the first mate owns this folder, so the work computer must not rewrite it. */
   firstMateHere?: () => boolean;
 };
 

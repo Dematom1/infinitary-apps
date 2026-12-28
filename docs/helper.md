@@ -2159,7 +2159,7 @@ Nothing moves on its own, and a move between two computers in reach is unchanged
   if it was not yet (`keepAwayCopy`),
   and its conversation's record is brought home,
   since this computer copied it last at a turn's end there and sessions are never pruned (`PlacedSessions.copyRecordThere`),
-  with each file held here copied whole (`RecordCopy.copyAgain`) and any words from outside due by then replaced in the live record;
+  with any words from outside due by then replaced in the incoming copy before it joins the live record (`RecordCopy.copyAgain`);
   then its working copy is retired there against the kept commit and the task's folder there removed (`PlacedCopies.removeAwayCopy`),
   and the record notes when (`away_copies[].kept.removed`) with a timeline line.
   A move back to that computer removes it before the work crosses, since its closed conversation there takes no moved work; a removal that fails ends the move with its reason, and the task stays where it is.

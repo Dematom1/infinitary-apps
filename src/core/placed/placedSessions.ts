@@ -215,7 +215,9 @@ export type PlacedSessionsOptions = {
    * Read when it runs, since the pass is composed after the conversations;
    * absent, no words from outside are kept for a while.
    */
-  copyReturnedRecord?: (taskId: string, copy: () => Promise<void>) => Promise<void>;
+  copyReturnedRecord?: (
+    copy: (prepare: (incoming: string) => Promise<void>) => Promise<void>,
+  ) => Promise<void>;
   /**
    * Where what a task's browser on a computer tells this Mac goes
    * (docs/task-browser.md, "On another computer"): its fact, its pictures
@@ -1487,7 +1489,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     );
     const { copyReturnedRecord } = this.options;
     return copyReturnedRecord
-      ? copyReturnedRecord(task, () => record.copyAgain())
+      ? copyReturnedRecord((prepare) => record.copyAgain(prepare))
       : record.copyAgain();
   }
 

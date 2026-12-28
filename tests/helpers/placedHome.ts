@@ -408,8 +408,8 @@ export function startPlacedHome(options: {
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(options.browsers ? { browsers: options.browsers } : {}),
     // Late-bound, as `createServices` binds it: the pass is set up below.
-    copyReturnedRecord: (taskId, copy) =>
-      outsideData ? outsideData.copyReturnedRecord(taskId, copy) : copy(),
+    copyReturnedRecord: (copy) =>
+      outsideData ? outsideData.copyReturnedRecord(copy) : copy(async () => {}),
     broadcastEvent: (event) => events.push(event),
     now,
     ...(homePersonalSet ? { personal: homePersonalSet } : {}),

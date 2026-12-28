@@ -297,27 +297,22 @@ export class SavedOutsideData {
     return answers.flat(1) as T[];
   }
 
-  /** Clean the destination even if a read from the old computer stopped partway through. */
-  copyReturnedRecord(taskId: string, copy: () => Promise<void>): Promise<void> {
-    return this.queue(async () => {
-      const copied = await copy().then(
-        () => ({ ok: true as const }),
-        (error: unknown) => ({ ok: false as const, error }),
-      );
-      const due = this.due();
-      if (due) {
+  /** The copied text is cleaned before it rejoins the live record, without rewriting the old copy. */
+  copyReturnedRecord(
+    copy: (prepare: (incoming: string) => Promise<void>) => Promise<void>,
+  ): Promise<void> {
+    return this.queue(() =>
+      copy(async (incoming) => {
+        const due = this.due();
+        if (!due) return;
         const rule = dueRule(due.kinds);
-        const files = await conversationFiles(
-          { dir: join(this.options.paths.crewmatesDir, taskId) },
-          undefined,
-        );
+        const files = await conversationFiles({ dir: incoming }, undefined);
         const found = await dueAmong(files, rule, due.legacy);
         const written = await writeDue(found.due, rule, due.legacy);
         if (found.unread.length || !written.finished)
           throw new Error("its live record still holds due words from outside");
-      }
-      if (!copied.ok) throw copied.error;
-    });
+      }),
+    );
   }
 
   /** One pass at a time: a delete waits for a sweep under way, and the other way round. */
