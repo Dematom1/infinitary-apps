@@ -281,6 +281,40 @@ import XCTest
         XCTAssertTrue(reading.chromeHidden, "A rest in the middle of the words keeps the room for reading")
     }
 
+    /// The ask's words "the scroll auto reaches the end": the carry leaves the words at their end, not past it. Left 0.67
+    /// points past it, the next touch sprang a card back and the tap on its log link pressed nothing.
+    func testACarryLeavesTheWordsAtTheirEnd() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 600)
+        let page = UIScrollView(frame: window.bounds)
+        page.contentInsetAdjustmentBehavior = .never
+        page.contentSize = CGSize(width: width, height: 2_437)
+        let hold = PhoneWordsHold()
+        page.addSubview(PhoneWordsHoldFinder.Finder(hold))
+        let controller = UIViewController()
+        controller.view.addSubview(page)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let end = 1_837.0, thirds = [29.0, 48, 77, 144, 164, 165, 172, 220, 243, 259]
+        for by in thirds.map({ $0 / 3 }) {
+            page.contentOffset.y = end - by
+            let from = page.contentOffset.y
+            hold.carry(by: end - from, for: PhoneTheme.quickSeconds)
+            var last = from, still = 0
+            var deadline = PhoneWaitDeadline(10)
+            // The carry's last frames move under a pixel, so it is over only once the offset stood for a quarter second.
+            while last == from || still < 25 {
+                if deadline.expired() { return XCTFail("The words never moved the \(by) points to their end") }
+                try await Task.sleep(for: .milliseconds(10))
+                still = page.contentOffset.y == last ? still + 1 : 0
+                last = page.contentOffset.y
+            }
+            XCTAssertEqual(last, end, accuracy: 0.2, "Carried \(by) points, the words stand \(last - end) points past their end")
+        }
+    }
+
     /// Panels on an iPhone 16 Pro, 393 by 852 points: a 59-point window top, the 54-point bar that leaves with reading and
     /// a 39-point foot, which leave the column 700 points.
     private func panelsTop(line: CGFloat = 0) -> PhonePanelsTop {

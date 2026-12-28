@@ -821,7 +821,10 @@ struct PhonePaneClip: Shape {
             spent += min(max(link.targetTimestamp - (last ?? link.timestamp), 0), 1.0 / 60); last = link.targetTimestamp
             let part = min(spent / seconds, 1)
             let to = by * (1 - pow(1 - part, 3))
-            scroller.contentOffset.y += to - gone; gone = to; moved()
+            // UIKit rounds every offset to a whole pixel. Counted as asked, the rounding added up to a point over a carry and left
+            // the words past their end, where the next touch sprang them back and its tap pressed nothing.
+            let was = scroller.contentOffset.y
+            scroller.contentOffset.y += to - gone; gone += scroller.contentOffset.y - was; moved()
             if part >= 1 { link.invalidate() }
         }
     }
