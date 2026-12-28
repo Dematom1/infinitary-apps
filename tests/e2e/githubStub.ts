@@ -9,6 +9,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { presentationBodyLimit, presentationCommentLimit } from "../../src/core/forge/presentation";
+import { fileAnswer } from "./githubStubFiles";
 import { appLimits } from "./githubStubLimits";
 import {
   type GitHubStub,
@@ -133,18 +134,6 @@ export async function startGitHubStub(
   // The default branch's version follows its check files, as a commit id follows its tree, so
   // two stand-ins with different files never share the app's answer for one version.
   let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
-  const fileAnswer = (text: string | undefined, path: string) =>
-    text === undefined
-      ? { status: 404, json: { message: "Not Found" } }
-      : {
-          status: 200,
-          json: {
-            type: "file",
-            path,
-            encoding: "base64",
-            content: Buffer.from(text).toString("base64"),
-          },
-        };
   const dispatches: StubDispatch[] = [];
   const cancelledRuns = new Set<number>();
   let anyPull: StubPull | null = null;
