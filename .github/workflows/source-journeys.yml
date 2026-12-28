@@ -15,13 +15,13 @@ env:
 
 jobs:
   diagnose:
-    name: Diagnose group 6 (part ${{ matrix.part }})
+    name: Whole group 6 at ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include: [{"part": 1, "files": "tests/e2e/settle-effects.spec.ts tests/e2e/task-board-pages.spec.ts tests/e2e/card-sent-settings.spec.ts tests/e2e/secrets-settings.spec.ts tests/e2e/program-run.spec.ts tests/e2e/program-grouping.spec.ts"}, {"part": 2, "files": "tests/e2e/run-window.spec.ts tests/e2e/knowledge-panel-refresh.spec.ts tests/e2e/card-pictures.spec.ts tests/e2e/task-browser-reach.spec.ts tests/e2e/preferences.spec.ts tests/e2e/automation-panel.spec.ts"}, {"part": 3, "files": "tests/e2e/project-focus.spec.ts tests/e2e/run-work-tasks.spec.ts tests/e2e/keyboard-routing.spec.ts tests/e2e/retrieval-routing.spec.ts tests/e2e/card-viewport-height.spec.ts tests/e2e/focus-recovery.spec.ts"}, {"part": 4, "files": "tests/e2e/agents-reach.spec.ts tests/e2e/keyboard-regions.spec.ts tests/e2e/phase3-substrate.spec.ts tests/e2e/tasks-search.spec.ts tests/e2e/record-linked-activity.spec.ts tests/e2e/notes.spec.ts"}, {"part": 5, "files": "tests/e2e/task-crewmate.spec.ts tests/e2e/panel-header-alignment.spec.ts tests/e2e/conversation-new-card.spec.ts tests/e2e/task-record-height.spec.ts tests/e2e/appearance.spec.ts tests/e2e/frame-vehicle.spec.ts"}, {"part": 6, "files": "tests/e2e/model-lists.spec.ts tests/e2e/device-setup.spec.ts tests/e2e/firstmate-reopen-context.spec.ts tests/e2e/record-pointer.spec.ts tests/e2e/task-followup.spec.ts tests/e2e/phase0-guardrails.spec.ts"}, {"part": 7, "files": "tests/e2e/computer-clusters.spec.ts tests/e2e/view-home-only-cards.spec.ts tests/e2e/listed-adds.spec.ts tests/e2e/required-action-row.spec.ts tests/e2e/source-start.spec.ts tests/e2e/macos-privacy.spec.ts"}, {"part": 8, "files": "tests/e2e/check-refresh.spec.ts tests/e2e/holds-place.spec.ts tests/e2e/project-folder-follow.spec.ts tests/e2e/installed-panels.spec.ts tests/e2e/frame-answers.spec.ts"}]
+        include: [{"name": "main", "ref": "5b566f66fbe828d16b479db6ffff3478a766a79e"}, {"name": "first change", "ref": "83f981113905898843b68d41dc487eb82d8bd6a0"}, {"name": "first two changes", "ref": "c20259fe5289b9b263d35e63cf7457480fcc7cad"}, {"name": "all changes a", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}, {"name": "all changes b", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: Application Support/firstmate
@@ -92,7 +92,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         env: &source-desktop-checkout-env
           TOKEN: ${{ github.token }}
-          SOURCE_REF: ${{ inputs.ref || github.sha }}
+          SOURCE_REF: ${{ matrix.ref }}
           BASE_REF: ${{ '' }}
           CHECKOUT_PATH: Application Support/firstmate
         run: &source-desktop-checkout |
@@ -240,20 +240,44 @@ jobs:
         with:
           working-directory: Application Support/firstmate
       - run: pnpm build
-      - name: Run this part under a memory watch
-        timeout-minutes: 25
-        run: scripts/diag-watch.sh
+      - name: Run the whole group under a memory watch
+        timeout-minutes: 40
         env:
-          FILES: ${{ matrix.files }}
           SCREEN: 2560x1600x24
           INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
           PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/source-results.json
+        run: |
+          mkdir -p diag-out
+          set +e -o pipefail
+          setsid bash -c 'set -o pipefail; scripts/on-screen.sh node scripts/journey-groups.ts --platform linux --lane parallel --group 6/6 -- --no-deps --project=styles --project=renderer --project=application 2>&1 | tee diag-out/journeys.log; code=${PIPESTATUS[0]}; echo "group command ended $code" >> diag-out/journeys.log; exit $code' &
+          run=$!; started=$SECONDS; why=finished
+          while kill -0 "$run" 2>/dev/null; do
+            free_mb=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); at=$((SECONDS - started))
+            {
+              echo "== ${at}s free=${free_mb}MB procs=$(ls -d /proc/[0-9]* | wc -l) load=$(cut -d' ' -f1-3 /proc/loadavg) disk=$(df -m --output=avail . | tail -1 | tr -d ' ')MB fds=$(cut -f1 /proc/sys/fs/file-nr) runner=$(pgrep -fc 'test/cli.js test' || true)"
+              ps -eo pid,ppid,rss,pcpu,etimes,args --sort=-rss | sed -n 2,7p | cut -c1-260
+              echo "-- newest: $(ls -td test-results/runs/*/*/ 2>/dev/null | head -4 | xargs -r -n1 basename | tr '\n' ' ')"
+            } >> diag-out/watch.log
+            if [ "$free_mb" -lt 1500 ] || [ "$at" -gt 1800 ]; then
+              [ "$free_mb" -lt 1500 ] && why=memory || why=time
+              ps -eo pid,ppid,pgid,rss,pcpu,etimes,stat,wchan:24,args --sort=-rss > diag-out/processes.txt
+              ps -ejHf > diag-out/tree.txt
+              for p in $(pgrep -f 'tee diag-out/journeys.log'); do ls -l /proc/$p/fd; done > diag-out/tee.txt 2>&1
+              pipe=$(for p in $(pgrep -x tee); do readlink /proc/$p/fd/0; done | head -1)
+              for d in /proc/[0-9]*; do ls -l "$d/fd" 2>/dev/null | grep -qF "$pipe" && { echo "${d#/proc/} $(tr '\0' ' ' < "$d/cmdline" | cut -c1-300)"; }; done > diag-out/pipe-holders.txt
+              pkill -KILL -f 'electron/dist'; pkill -KILL -f 'test/cli.js'; pkill -KILL -g "$run"
+              break
+            fi
+            sleep 3
+          done
+          wait "$run"; code=$?
+          echo "ended: $why, exit $code, after $((SECONDS - started))s" | tee -a diag-out/watch.log
+          tail -40 diag-out/journeys.log
+          [ "$why" = finished ] && [ "$code" = 0 ]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: diag-part-${{ matrix.part }}
-          path: |
-            Application Support/firstmate/diag-out/
-            Application Support/firstmate/test-results/
+          name: whole-${{ strategy.job-index }}
+          path: Application Support/firstmate/diag-out/
           if-no-files-found: ignore
           retention-days: 3
