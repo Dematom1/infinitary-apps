@@ -15,11 +15,11 @@ env:
 
 jobs:
   diagnose:
-    name: Whole group 6 at ${{ matrix.name }}
+    name: The batch's own step at ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include: [{"name": "main", "ref": "5b566f66fbe828d16b479db6ffff3478a766a79e"}, {"name": "first change", "ref": "83f981113905898843b68d41dc487eb82d8bd6a0"}, {"name": "first two changes", "ref": "c20259fe5289b9b263d35e63cf7457480fcc7cad"}, {"name": "all changes a", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}, {"name": "all changes b", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}]
+        include: [{"name": "all changes c", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}, {"name": "all changes d", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}, {"name": "all changes e", "ref": "f0569167534fae66affd6c9ea0db936eac764e7e"}, {"name": "main b", "ref": "5b566f66fbe828d16b479db6ffff3478a766a79e"}]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -240,44 +240,68 @@ jobs:
         with:
           working-directory: Application Support/firstmate
       - run: pnpm build
-      - name: Run the whole group under a memory watch
-        timeout-minutes: 40
-        env:
-          SCREEN: 2560x1600x24
-          INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
-          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/source-results.json
+      - name: Record signals and memory from outside the job
         run: |
-          mkdir -p diag-out
-          set +e -o pipefail
-          setsid bash -c 'set -o pipefail; scripts/on-screen.sh node scripts/journey-groups.ts --platform linux --lane parallel --group 6/6 -- --no-deps --project=styles --project=renderer --project=application 2>&1 | tee diag-out/journeys.log; code=${PIPESTATUS[0]}; echo "group command ended $code" >> diag-out/journeys.log; exit $code' &
-          run=$!; started=$SECONDS; why=finished
-          while kill -0 "$run" 2>/dev/null; do
-            free_mb=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo); at=$((SECONDS - started))
-            {
-              echo "== ${at}s free=${free_mb}MB procs=$(ls -d /proc/[0-9]* | wc -l) load=$(cut -d' ' -f1-3 /proc/loadavg) disk=$(df -m --output=avail . | tail -1 | tr -d ' ')MB fds=$(cut -f1 /proc/sys/fs/file-nr) runner=$(pgrep -fc 'test/cli.js test' || true)"
-              ps -eo pid,ppid,rss,pcpu,etimes,args --sort=-rss | sed -n 2,7p | cut -c1-260
-              echo "-- newest: $(ls -td test-results/runs/*/*/ 2>/dev/null | head -4 | xargs -r -n1 basename | tr '\n' ' ')"
-            } >> diag-out/watch.log
-            if [ "$free_mb" -lt 1500 ] || [ "$at" -gt 1800 ]; then
-              [ "$free_mb" -lt 1500 ] && why=memory || why=time
-              ps -eo pid,ppid,pgid,rss,pcpu,etimes,stat,wchan:24,args --sort=-rss > diag-out/processes.txt
-              ps -ejHf > diag-out/tree.txt
-              for p in $(pgrep -f 'tee diag-out/journeys.log'); do ls -l /proc/$p/fd; done > diag-out/tee.txt 2>&1
-              pipe=$(for p in $(pgrep -x tee); do readlink /proc/$p/fd/0; done | head -1)
-              for d in /proc/[0-9]*; do ls -l "$d/fd" 2>/dev/null | grep -qF "$pipe" && { echo "${d#/proc/} $(tr '\0' ' ' < "$d/cmdline" | cut -c1-300)"; }; done > diag-out/pipe-holders.txt
-              pkill -KILL -f 'electron/dist'; pkill -KILL -f 'test/cli.js'; pkill -KILL -g "$run"
-              break
-            fi
+          mkdir -p diag-out; out="$PWD/diag-out"
+          cat > "$RUNNER_TEMP/record.sh" <<'RECORD'
+          #!/usr/bin/env bash
+          out=$1; t=/sys/kernel/tracing
+          echo 'comm ~ "Runner.*" || comm ~ "hosted-*" || comm ~ "provjob*"' > $t/events/signal/signal_generate/filter
+          echo 1 > $t/events/signal/signal_generate/enable
+          echo 1 > $t/events/oom/mark_victim/enable
+          cat $t/trace_pipe > "$out/signals.log" &
+          while :; do
+            echo "== $(date +%T) free=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)MB procs=$(ls -d /proc/[0-9]* | wc -l) load=$(cut -d' ' -f1-3 /proc/loadavg) runner=$(pgrep -c Runner)" >> "$out/watch.log"
             sleep 3
           done
-          wait "$run"; code=$?
-          echo "ended: $why, exit $code, after $((SECONDS - started))s" | tee -a diag-out/watch.log
-          tail -40 diag-out/journeys.log
-          [ "$why" = finished ] && [ "$code" = 0 ]
+          RECORD
+          sudo systemd-run --unit=diag-record --collect bash "$RUNNER_TEMP/record.sh" "$out"
+          ps -eo pid,ppid,pgid,sid,args | grep -E 'Runner|provjob|hosted' | grep -v grep | cut -c1-160
+      - name: Run the journeys with the sandbox on
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          echo "TIMING_TEST_START=$(date +%s)" >> "$GITHUB_ENV"
+          on_screen() { scripts/on-screen.sh "$@" 2>&1 | tee "$RUNNER_TEMP/journeys.log"; }
+          if [ "$SUITE" = affected ]; then
+            test -n "$FILES"
+            if [ "$LANE" = desktop ]; then
+              on_screen node scripts/journey-runs.ts --base "$REPEAT_BASE" --files "$FILES" --alone-out playwright-report/alone -- --project=desktop
+            else
+              on_screen node scripts/journey-runs.ts --base "$REPEAT_BASE" --files "$FILES" --alone-out playwright-report/alone -- --project=renderer --project=application
+            fi
+          elif [ "$LANE" = alone ]; then
+            on_screen node scripts/e2e-alone.ts --shard "$SHARD/4" --out playwright-report/alone
+          elif [ "$SUITE" = full ] && [ "$LANE" = parallel ]; then
+            on_screen node scripts/journey-groups.ts --platform linux --lane parallel --group "$SHARD/$GROUP_COUNT" -- --no-deps --project=styles --project=renderer --project=application
+          elif [ "$SUITE" = full ] && [ "$LANE" = desktop ]; then
+            on_screen node scripts/journey-groups.ts --platform linux --lane desktop --group "$SHARD/$GROUP_COUNT" -- --no-deps --project=desktop
+          else
+            echo "No journeys for suite $SUITE in lane $LANE" >&2
+            exit 1
+          fi
+        env:
+          INFINITARY_SOURCE_EVIDENCE: ${{ runner.temp }}/source-desktop-evidence
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/source-results.json
+          SUITE: full
+          REPEAT_BASE: origin/main
+          FILES: ''
+          INFINITARY_E2E_RUN_MINUTES: ''
+          LANE: parallel
+          SHARD: 6
+          GROUP_COUNT: 6
+          SCREEN: 2560x1600x24
+      - name: Refuse a test that skipped on Linux without the Mac tag
+        run: node scripts/untagged-skips.ts playwright-report/source-results.json
+      - if: always()
+        run: |
+          sudo systemctl stop diag-record || true
+          sudo chmod -R a+r diag-out
+          wc -l diag-out/*; head -40 diag-out/signals.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: whole-${{ strategy.job-index }}
+          name: exact-${{ strategy.job-index }}
           path: Application Support/firstmate/diag-out/
           if-no-files-found: ignore
           retention-days: 3
