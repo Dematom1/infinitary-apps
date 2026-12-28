@@ -22,7 +22,7 @@ it("names the project's account to a computer that takes it, and never to an old
     try {
       await w.placement.projectReading(macMini.id, "https://github.com/acme/ledger.git", "9002");
       await w.placement.moveRefusal(
-        { shape: { kind: "fix" } as WorkShape },
+        { shape: { kind: "fix" } as WorkShape, startedAt: null },
         { ...ledger, origin: "https://github.com/acme/fonts.git", forgeAccount: "9002" },
         macMini.id,
         "Mac mini",

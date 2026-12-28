@@ -47,7 +47,7 @@ describe("the account a project takes when several accounts could serve it", () 
       organization: "acme",
       page,
     } as const;
-    const refused = accountForOrigin(services({ kind: "none", block }), ORIGIN);
+    const refused = accountForOrigin(services({ kind: "none", host: "github.com", block }), ORIGIN);
     await expect(refused).rejects.toThrow(
       `GitHub says acme limits which apps can open its projects, and it has not approved Infinitary. One of its owners can approve it at ${page}, and a member can ask them to there. Or choose Use GitHub CLI in Settings, Integrations.`,
     );

@@ -108,7 +108,10 @@ type Rule = {
 };
 
 /** A rule whose line is always a catalog message. */
-type WordedRule = Rule & { line: SaidPart | ((error: string) => SaidPart) };
+type WordedRule = Omit<Rule, "line"> & { line: SaidPart | ((error: string) => SaidPart) };
+
+/** A rule whose catalog message is the same whatever the failure's text names. */
+type FixedRule = Omit<Rule, "line"> & { line: SaidPart };
 
 /**
  * A typed failure: its cut-off class and, for a lost sign-in on Claude
@@ -295,13 +298,13 @@ const namesHold =
   };
 
 /** A refusal the boundary already words from the catalog, read back as its message. */
-const wordedBy = (line: SaidPart): WordedRule => ({
+const wordedBy = (line: SaidPart): FixedRule => ({
   test: (error) => error.startsWith(englishOf(line)),
   line,
 });
 
 /** The specific reasons come first; a refusal none of them opens is named by the hold its sentence ends with. */
-const MERGE_HOLD_RULES: readonly WordedRule[] = [
+const MERGE_HOLD_RULES: readonly FixedRule[] = [
   {
     test: opensWith(MERGE_HOLD_REFUSAL.captainWait("")),
     line: saidPart("settleHoldCrewmateWaiting"),

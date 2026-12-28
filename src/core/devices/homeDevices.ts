@@ -249,6 +249,7 @@ export type DevicesCrew = {
     | "observeRequiredActionDevice"
     | "holdRules"
     | "hostOps"
+    | "organizationWaits"
   >;
   keptRunning: Pick<KeptRunning, "list">;
   placed: Pick<PlacedSessions, "bringHome">;
