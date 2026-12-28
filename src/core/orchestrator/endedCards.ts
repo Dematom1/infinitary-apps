@@ -76,7 +76,7 @@ export class EndedCards {
   /** The ended cards a restart finds: only resolved rows, so none is back on the stack. */
   restore(): void {
     for (const { card, ended } of this.store.listEnded()) {
-      this.cards.set(card.id, { ...card, ended });
+      this.cards.set(card.id, { ...card, minimized: undefined, ended });
       this.regain(card.id);
     }
   }
@@ -109,7 +109,7 @@ export class EndedCards {
     has: (id: string): boolean => this.told.get(id) !== undefined,
     get: (id: string): Card | undefined => {
       const card = this.cards.get(id);
-      if (!card || card.ended?.quiet) return undefined;
+      if (!card) return undefined;
       const { minimized: _aside, ...inFront } = card;
       return inFront;
     },
@@ -195,7 +195,7 @@ export class EndedCards {
     if (!shown) return undefined;
     const kept =
       !only && inFrontOf(shown)
-        ? { ...shown, ended }
+        ? { ...shown, ended: draft?.unsent ? { ...ended, quiet: true as const } : ended }
         : draft?.unsent
           ? { ...shown, ended: { ...ended, quiet: true as const } }
           : undefined;

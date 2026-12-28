@@ -101,10 +101,10 @@ function unsentIn(
     else if (row.part === NOTES) field ||= (value as CardNote[]).length > 0;
     else if (row.part.startsWith(ANSWER)) {
       const answer = value as FrameAnswer;
-      if (answer.skipped || values.get(APP + answer.name) === row.value_json) continue;
+      if (answer.skipped || values.get(APP + answer.name) === "") continue;
       const kept = safe.get(answer.name);
       if (kept && sameAnswer(answer, kept)) continue;
-      const before = sent.get(answer.name);
+      const before = sent.get("");
       if (before && !before.skipped ? !sameAnswer(answer, before) : holdsPick(answer)) picks += 1;
     }
   }

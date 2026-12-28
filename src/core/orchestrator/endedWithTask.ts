@@ -80,7 +80,7 @@ export function cardsEndedWith(
     .findLast(({ data }) => data?.status === record.status && data?.reason === record.closedReason);
   const data = close?.data ?? {};
   if (
-    close?.actor === "captain" &&
+    close?.id === undefined &&
     record.closedReason === "cancelled" &&
     (typeof data.via === "string" || data[DROP_BEFORE_START] === true)
   )
@@ -115,7 +115,7 @@ export function putOffsEndedWith(
 ): void {
   for (const entry of entries) {
     const { card, putOff } = entry;
-    if (ended.has(card.id)) {
+    if (ended.has(card.id) && !putOff.action) {
       host.endedDrafts?.ended(card.id);
       continue;
     }

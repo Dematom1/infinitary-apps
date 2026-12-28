@@ -686,7 +686,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         // words an older home counts as nothing included, goes through the same press.
         // Only a home that takes the field's notes, files and pictures gets them as a press.
         const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
-        if (words || (heldIn(cardId) && homeCarries())) await get().pressNote(cardId, mounted);
+        if (heldIn(cardId) && homeCarries()) await get().pressNote(cardId, mounted);
         else await leaveCard(ended, cardId, mounted);
       };
       void (card?.ended ? leaveEnded(card) : leaveCard(card, cardId, mounted)).catch(() => {});

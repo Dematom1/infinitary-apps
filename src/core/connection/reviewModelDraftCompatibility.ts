@@ -23,7 +23,7 @@ export function draftFor(
     ...(reviewModel !== undefined && listsChange(changes, REVIEW_MODEL_MENU_CHANGE)
       ? { reviewModel }
       : {}),
-    ...(unsentPicks !== undefined && listsChange(changes, ENDED_CARD_DRAFTS_CHANGE)
+    ...(unsentPicks !== undefined
       ? { unsentPicks }
       : {}),
   };

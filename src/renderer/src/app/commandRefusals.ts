@@ -271,7 +271,7 @@ function choiceRefusal(s: RefusalState, facts: WindowFacts, index: number): stri
   // A live note's one button counts as its only choice (INF-2794).
   const choices =
     entry.actions.length ||
-    ("noteDone" in entry && entry.noteDone ? 1 + (facts.answersToSend ? 1 : 0) : 0);
+    ("noteDone" in entry && entry.noteDone ? 1 + 0 : 0);
   if (isHeldEntry(entry) || choices === 0) return m.refuseThisCardHasNoButtons();
   if (index >= choices) return m.refuseThisCardHasNoSuchChoice();
   if (s.pendingCardActions[entry.id]) return m.refuseThisCardIsWorking();

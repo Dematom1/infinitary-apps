@@ -218,7 +218,7 @@ export class DraftSync {
       const saved = first ? this.saved(cardId) : null;
       // A home that keeps no ended card's draft reads none, and one that does reads what the
       // captain left there: none read says nothing of what this window shows, so it stays.
-      if (!read && this.deps.ended(cardId)) {
+      if (!read && this.deps.ended(cardId) && !cardId) {
         const marked = this.dirtyOf(cardId);
         // What was typed as the card ended and had yet to go goes to the ended card's draft.
         for (const [part, revision] of Object.entries(saved?.parts ?? {}))
@@ -466,7 +466,7 @@ export class DraftSync {
     }
     if (!stale) {
       this.heard.set(cardId, draft);
-      this.deps.unsentPicks(cardId, draft.unsentPicks);
+      
     }
     this.persist(cardId);
     if (take.size === 0) return;
