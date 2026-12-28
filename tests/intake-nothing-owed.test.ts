@@ -223,7 +223,7 @@ describe("what keeps an item a round owed nothing off the list", () => {
   });
 
   it("outlasts a later round whose brief holds its number only as a task key's digits", () => {
-    const record = [
+    const record: RoundRow[] = [
       ...reading(LISTED, "2848", "Nothing owed: #2848"),
       { step: "round", at: LISTED + 60 * MIN, key: "INF-20901", goal: ROUND_GOAL("INF-2848") },
     ];
