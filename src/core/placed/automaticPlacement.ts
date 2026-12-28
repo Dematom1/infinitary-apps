@@ -24,6 +24,7 @@ import {
   placementWait,
   publishedSystems,
 } from "@shared/placement";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import type { RepoView } from "@shared/repos";
 import { type ComputerResourceReading, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
 import type { WorkShape } from "@shared/routingPolicy";
@@ -122,8 +123,9 @@ export type AutomaticWait = {
    * The computer that would take it once signed in where the project lives
    * (`signInHold`): the supervisor holds it on that sign-in and asks for it,
    * as a start refused for it is held. `place` is the host in a person's words.
+   * With `block`, that computer is signed in and an organization stops it.
    */
-  signIn?: { computerId: string | null; host: string; place: string };
+  signIn?: { computerId: string | null; host: string; place: string; block?: ProjectBlock };
   leftOut?: NamedLeftOut[];
 };
 
@@ -218,6 +220,8 @@ export class AutomaticPlacement {
       forgeSignIns?: () => ComputerForges["signIns"];
       /** The forge hosts on the person's own servers this computer knows. */
       knownForgeHosts?: () => readonly KnownForgeHost[];
+      /** What a project's host names as stopping this computer's own sign-in from it (`ProjectBlocks.on`). */
+      projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>;
       /** This computer's system and chip; absent, the running process's. */
       home?: () => ReturnType<typeof thisDeviceSystem>;
       /** Re-read inherited choices after asynchronous compatibility reads. */
@@ -589,6 +593,7 @@ export class AutomaticPlacement {
           tools: valid ? read.facts.tools : {},
           projectAccess: valid ? read.facts.projectAccess : "unknown",
           ...(valid && read.facts.projectSignIn ? { projectSignIn: read.facts.projectSignIn } : {}),
+          ...(valid && read.facts.projectBlock ? { projectBlock: read.facts.projectBlock } : {}),
           ...(valid && read.facts.projectUnanswered ? { projectUnanswered: true } : {}),
           resources: live.computers.find((row) => row.computerId === computer.computerId)
             ?.reading ?? { status: "unknown", reason: "missing" },
@@ -634,6 +639,7 @@ export class AutomaticPlacement {
             candidate.physicalComputerId = null;
             candidate.projectAccess = "unknown";
             delete candidate.projectSignIn;
+            delete candidate.projectBlock;
             delete candidate.projectUnanswered;
             candidate.model = null;
           }
@@ -1108,6 +1114,19 @@ export class AutomaticPlacement {
     );
   }
 
+  /**
+   * Whether another computer's own sign-in opens a project now, for the
+   * tasks held on the organization that stopped it (`OrganizationWaits`):
+   * asked of that computer, which alone holds the sign-in. No answer is
+   * undefined.
+   */
+  async projectReadingOn(
+    computerId: string,
+    origin: string,
+  ): Promise<Pick<PlacementFacts, "projectAccess" | "projectSignIn" | "projectBlock"> | undefined> {
+    return (await this.facts(computerId, tmpdir(), [], withoutSignIn(origin)))?.facts;
+  }
+
   private facts(
     id: string | null,
     cwd: string,
@@ -1158,6 +1177,7 @@ export class AutomaticPlacement {
       : (this.options.localFacts ?? readPlacementFacts)(request, cwd, {
           signal: ending.signal,
           knownForgeHosts: this.options.knownForgeHosts?.() ?? [],
+          ...(this.options.projectBlock ? { projectBlock: this.options.projectBlock } : {}),
         }).then((facts) => ({
           facts,
           started,

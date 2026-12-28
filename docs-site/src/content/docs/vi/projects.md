@@ -69,6 +69,20 @@ Trên một dự án Bitbucket, thủy thủ đoàn của bạn cũng có thể 
 Nếu một lần đăng nhập ngừng hoạt động, một thẻ sẽ yêu cầu bạn đăng nhập lại.
 Công việc cần đến nó sẽ chờ cho đến khi bạn đăng nhập lại.
 
+### Tổ chức chặn Infinitary {#an-organization-that-blocks-infinitary}
+
+Một tổ chức trên GitHub có thể giới hạn những ứng dụng được mở dự án riêng tư của họ, và GitHub ẩn các dự án đó với Infinitary cho đến khi tổ chức phê duyệt.
+Khi GitHub nêu tên tổ chức, **Thêm dự án** và thuyền phó của bạn cũng nêu tên đó, và tác vụ không khởi chạy được sẽ chờ trên một thẻ có tên tổ chức.
+Có hai cách để tiếp tục:
+
+- Một chủ sở hữu của tổ chức phê duyệt Infinitary trên trang GitHub mà thẻ liên kết tới.
+  Thành viên có thể gửi yêu cầu trên cùng trang đó.
+- Bạn chọn **Dùng GitHub CLI** trong **Cài đặt → Tích hợp**, trên máy tính chạy tác vụ.
+  Infinitary chỉ hỏi GitHub CLI về đăng nhập sau khi bạn chọn.
+
+Nếu tổ chức lại yêu cầu đăng nhập một lần của họ, thẻ liên kết tới trang đó trên GitHub.
+Tác vụ sẽ tự khởi chạy khi GitHub mở được dự án.
+
 ### Nhiều tài khoản trên một máy chủ mã nguồn {#several-accounts-on-one-host}
 
 Bạn có thể đăng nhập GitHub, GitLab, GitHub Enterprise hoặc Bitbucket bằng nhiều hơn một tài khoản, và mỗi dự án dùng đúng một tài khoản trong số đó cho mọi việc: clone, đẩy lên, các pull request của nó và tên mà các commit của nó mang.

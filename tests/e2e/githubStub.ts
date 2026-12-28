@@ -206,6 +206,10 @@ export async function startGitHubStub(
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
   /** Further accounts (`addAccount`), by the token each one's sign-in carries. */
   const accounts = new Map<string, StubAccount>();
+  let limited: { organizations: readonly string[]; except: readonly string[] } = {
+    organizations: [],
+    except: [],
+  };
   const signedRequests: { request: string; token: string }[] = [];
   const listed = (list: { fullName: string; private?: boolean; updatedAt?: string }[]) =>
     list.map((project) => ({
@@ -418,6 +422,15 @@ export async function startGitHubStub(
         signedRequests.push({ request: `${method} ${url.pathname}`, token });
         /** The further account this request's sign-in is, if it is one. */
         const account = accounts.get(token);
+        const organization = /^\/(?:repos|user\/memberships\/orgs)\/([^/]+)/.exec(path)?.[1] ?? "";
+        if (limited.organizations.includes(organization) && !limited.except.includes(token)) {
+          if (path.startsWith("/repos/")) send(404, { message: "Not Found" });
+          else
+            send(403, {
+              message: `Although you appear to have the correct authorization credentials, the \`${organization}\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited. For more information on these restrictions, including how to enable this app, visit https://docs.github.com/articles/restricting-access-to-your-organization-s-data/`,
+            });
+          return;
+        }
         // INF-285 F4: native evidence uses the same local endpoint override as the API.
         if (webHost === "github.com" && method === "POST" && path === "/user-attachments/assets") {
           const projectId = Number(url.searchParams.get("repository_id"));
@@ -1605,6 +1618,9 @@ export async function startGitHubStub(
     },
     addAccount: (next) => {
       accounts.set(next.token, { ...next, projects: [...next.projects] });
+    },
+    limitApps: (organizations, except = []) => {
+      limited = { organizations, except };
     },
     signedRequests: () => signedRequests.map((entry) => ({ ...entry })),
     setOpenChanges: (next) => {

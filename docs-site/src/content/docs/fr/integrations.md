@@ -43,6 +43,7 @@ Voir [Projets](/fr/projects/#your-github-gitlab-or-bitbucket-sign-in) pour savoi
 
 - **GitHub** : vous saisissez un code sur la page de GitHub dans votre navigateur.
   Si GitHub CLI est installé sur l’ordinateur où vit votre second et que votre organisation bloque les apps comme Infinitary, **Utiliser GitHub CLI** utilise la connexion que GitHub CLI détient déjà.
+  Voir [Une organisation qui bloque Infinitary](/fr/projects/#an-organization-that-blocks-infinitary) pour ce que vous voyez alors et l’autre façon de continuer.
 - **GitLab** : vous vous connectez dans votre navigateur ou collez une clé, sur gitlab.com ou sur votre propre serveur GitLab.
 - **GitHub Enterprise** : vous créez une clé sur votre propre serveur et la collez ici.
 - **Bitbucket** : vous créez un jeton d’API sur votre compte Atlassian et le collez ici, pour bitbucket.org.

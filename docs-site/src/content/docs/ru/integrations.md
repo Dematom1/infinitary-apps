@@ -43,6 +43,7 @@ description: Подключите GitHub, GitLab, Bitbucket, Google и серв�
 
 - **GitHub**: вы вводите код на странице GitHub в браузере.
   Если на компьютере, где живёт ваш старпом, есть GitHub CLI, а ваша организация блокирует приложения вроде Infinitary, кнопка **Использовать GitHub CLI** берёт вход, который уже есть у GitHub CLI.
+  Что вы тогда увидите и какой есть другой путь, см. [Организация, которая блокирует Infinitary](/ru/projects/#an-organization-that-blocks-infinitary).
 - **GitLab**: вы входите в браузере или вставляете ключ — на gitlab.com или на своём сервере GitLab.
 - **GitHub Enterprise**: вы создаёте ключ на своём сервере и вставляете его сюда.
 - **Bitbucket**: для bitbucket.org вы создаёте токен API в своём аккаунте Atlassian и вставляете его сюда.

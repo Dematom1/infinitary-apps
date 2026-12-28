@@ -122,6 +122,8 @@ export type ForgeApiResponse = {
   pollIntervalSeconds?: number | null;
   /** The raw `Link` header, for the next page. */
   link: string | null;
+  /** GitHub's raw `X-GitHub-SSO` header, where an organization wants its single sign-on (`readProjectAccess`). */
+  sso?: string;
   body: string;
 };
 

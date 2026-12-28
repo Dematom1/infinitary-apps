@@ -43,6 +43,7 @@ Infinitary가 이 로그인으로 프로젝트를 복제하고 변경을 제안�
 
 - **GitHub**: 브라우저의 GitHub 페이지에 코드를 입력해요.
   일등항해사가 있는 컴퓨터에 GitHub CLI가 있고 조직이 Infinitary 같은 앱을 막는다면, **GitHub CLI 사용**이 GitHub CLI에 이미 있는 로그인을 써요.
+  그때 보이는 내용과 다른 방법은 [Infinitary를 막는 조직](/ko/projects/#an-organization-that-blocks-infinitary)을 보세요.
 - **GitLab**: gitlab.com이나 선장님의 GitLab 서버에서, 브라우저로 로그인하거나 키를 붙여 넣어요.
 - **GitHub Enterprise**: 선장님의 서버에서 키를 만들어 여기에 붙여 넣어요.
 - **Bitbucket**: Atlassian 계정에서 API 토큰을 만들어 bitbucket.org용으로 여기에 붙여 넣어요.

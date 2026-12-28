@@ -143,6 +143,7 @@ export function startHomeCrew({
   ticker,
   credentialHealth,
   forgeSignIns,
+  projectReading,
   jobs,
   jobEnds,
   computerLoads,
@@ -237,6 +238,7 @@ export function startHomeCrew({
   ticker: Pick<Ticker, "now">;
   credentialHealth: Pick<CredentialHealthService, "tick">;
   forgeSignIns: HomeForges["signIns"];
+  projectReading: HomeForges["projectReading"];
   jobs: JobManager;
   jobEnds: JobEnds;
   computerLoads: HomeDevices["computerLoads"];
@@ -339,6 +341,7 @@ export function startHomeCrew({
     ...(later.projectPanels ? { projectPanels: later.projectPanels } : {}),
     forgeAccounts: (host) => forgeSignIns.accounts(host),
     theirStories,
+    projectReading,
     forgeAccountOf: (host, user) => {
       const key = forgeSignIns.keyOfUser(host, user);
       const login = forgeSignIns.loginOfUser(host, user);
@@ -539,6 +542,7 @@ export function startHomeCrew({
       void credentialHealth.tick(now);
       // The sign-ins where projects live, on the same tick (PR 1.2).
       void forgeSignIns.checkHealth();
+      supervisor.organizationWaits.tick();
     },
     jobEnds,
     hasRunningJobs: (taskId) =>

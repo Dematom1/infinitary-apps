@@ -69,6 +69,20 @@ Bitbucket 项目也可以选择批量拉取请求，它的合并遵循它的主�
 如果某个登录失效，会有一张卡片请你重新登录。
 需要它的工作会一直等到你重新登录。
 
+### 阻止 Infinitary 的组织 {#an-organization-that-blocks-infinitary}
+
+GitHub 组织可以限制哪些应用能打开它的私有项目；在组织批准之前，GitHub 会对 Infinitary 隐藏这些项目。
+GitHub 指明是哪个组织时，“**添加项目**”和大副也会指明，无法开始的任务会在一张写明该组织的卡片上等待。
+有两种办法继续：
+
+- 组织的所有者在 GitHub 的 Infinitary 页面上批准它，卡片上有该页面的链接。
+  成员可以在同一页面请求批准。
+- 你在运行任务的电脑的 **设置 → 集成** 中选择“**使用 GitHub CLI**”。
+  只有在你选择之后，Infinitary 才会向 GitHub CLI 索取登录。
+
+如果组织要求的是它的单点登录，卡片会链接到 GitHub 上的那个页面。
+GitHub 允许打开项目后，任务会自动开始。
+
 ### 同一代码托管平台上的多个账户 {#several-accounts-on-one-host}
 
 你可以用多个账户登录 GitHub、GitLab、GitHub Enterprise 或 Bitbucket，每个项目在所有事情上都只用其中一个账户：克隆、推送、它的拉取请求，以及它的提交所带的名字。

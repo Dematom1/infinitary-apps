@@ -142,6 +142,7 @@ export const DESKTOP_SUITES = [
   "follow-along-owner.spec.ts",
   "follow-base.spec.ts",
   "font-choice.spec.ts",
+  "forge-blocked-organization.spec.ts",
   "forge-sign-in-secrets.spec.ts",
   "forge-two-accounts.spec.ts",
   "fork-contribution.spec.ts",

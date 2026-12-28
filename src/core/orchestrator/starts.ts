@@ -35,7 +35,7 @@ import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import { gateFacts, liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
-import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
+import { ForgeAuthRequiredError, OrganizationBlocksError } from "../workspace/forgeAuth";
 import { taskRemoteName } from "../workspace/git";
 import { type TaskBranchStem, taskBranchStem } from "../workspace/taskBranches";
 import type { DispatchBase, WorktreeAcquisition } from "../workspace/workspaceService";
@@ -1000,7 +1000,8 @@ export class CrewStarts {
           "ended",
         );
       if (!current) throw new StartFailure(message, { cause: caught });
-      const forge = caught instanceof ForgeAuthRequiredError;
+      const forge =
+        caught instanceof ForgeAuthRequiredError || caught instanceof OrganizationBlocksError;
       // Its answer named the task, or the captain started it from the
       // backlog: the working copy stays for the start that tries again.
       const held = caught instanceof PremiumUnasked || caught instanceof SourceNotHome;
@@ -1417,8 +1418,9 @@ export class CrewStarts {
           this.core.facts.broadcastCrewCounts();
         }
         // Only a sign-in where its project lives ends it: held on it and asked for (INF-9012).
-        const { computerId, host, place } = waiting?.signIn ?? {};
-        if (host && place)
+        const { computerId, host, place, block } = waiting?.signIn ?? {};
+        if (block) this.settle.holdForOrganization(taskId, computerId ?? LOCAL_MACHINE_ID, block);
+        else if (host && place)
           this.settle.holdForSignIn(taskId, computerId ?? LOCAL_MACHINE_ID, host, place);
         return;
       }

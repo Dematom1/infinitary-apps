@@ -19,6 +19,7 @@ import {
   saidSchema,
 } from "./i18n/said";
 import { loadDemandSchema } from "./load";
+import { projectBlockSchema } from "./projectBlocks";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
 import { computerSignInsSchema } from "./signIns";
 
@@ -154,6 +155,12 @@ export const placementFactsSchema = z.object({
    * unavailable. A home that predates it drops it and reads unavailable alone.
    */
   projectSignIn: z.string().min(1).max(255).optional(),
+  /**
+   * What the project's host names as stopping this computer's own sign-in,
+   * with `projectAccess` unavailable and no `projectSignIn`. A home that
+   * predates it drops it and reads unavailable alone.
+   */
+  projectBlock: projectBlockSchema.optional(),
   /**
    * The read ended before the project's host answered, with `projectAccess`
    * unknown for want of time alone, never for a failure of its own. A home

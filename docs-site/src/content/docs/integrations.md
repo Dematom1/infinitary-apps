@@ -43,6 +43,7 @@ See [Projects](/projects/#your-github-gitlab-or-bitbucket-sign-in) for how Infin
 
 - **GitHub**: you enter a code on GitHub's page in your browser.
   If GitHub CLI is on the computer where your first mate lives and your organization blocks apps like Infinitary, **Use GitHub CLI** uses the sign-in GitHub CLI already holds.
+  See [An organization that blocks Infinitary](/projects/#an-organization-that-blocks-infinitary) for what you see then, and the other way on.
 - **GitLab**: you sign in in your browser or paste a key, on gitlab.com or on your own GitLab server.
 - **GitHub Enterprise**: you make a key on your own server and paste it here.
 - **Bitbucket**: you make an API token on your Atlassian account and paste it here, for bitbucket.org.

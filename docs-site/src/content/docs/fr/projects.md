@@ -69,6 +69,20 @@ Votre connexion reste sur l’ordinateur où vit votre second.
 Si une connexion cesse de fonctionner, une carte vous demande de vous reconnecter.
 Le travail qui en a besoin attend que vous le fassiez.
 
+### Une organisation qui bloque Infinitary {#an-organization-that-blocks-infinitary}
+
+Une organisation GitHub peut limiter les apps qui ouvrent ses projets privés, et GitHub les cache à Infinitary jusqu’à ce que l’organisation l’approuve.
+Quand GitHub nomme l’organisation, **Ajouter un projet** et votre second la nomment aussi, et une tâche qui ne peut pas démarrer attend sur une carte qui la nomme.
+Il y a deux façons de continuer :
+
+- L’un des propriétaires de l’organisation approuve Infinitary sur sa page GitHub, vers laquelle la carte renvoie.
+  Un membre peut le leur demander sur la même page.
+- Vous choisissez **Utiliser GitHub CLI** dans **Réglages → Intégrations**, sur l’ordinateur où la tâche s’exécute.
+  Infinitary ne demande sa connexion à GitHub CLI qu’une fois que vous l’avez choisi.
+
+Si l’organisation exige plutôt son authentification unique, la carte renvoie vers cette page sur GitHub.
+La tâche démarre d’elle-même dès que GitHub ouvre le projet.
+
 ### Plusieurs comptes sur un même hébergeur de code {#several-accounts-on-one-host}
 
 Vous pouvez vous connecter à GitHub, GitLab, GitHub Enterprise ou Bitbucket avec plus d’un compte, et chaque projet utilise exactement l’un d’eux pour tout : cloner, pousser, ses demandes de tirage et le nom que portent ses commits.

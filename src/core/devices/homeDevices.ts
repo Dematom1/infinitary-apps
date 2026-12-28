@@ -1190,12 +1190,14 @@ export async function startHomeDevices(options: {
         broadcastEvent,
         forgeNeeded: (deviceId, forgeHost, repo) =>
           supervisor.placement.projectForgeSignInNeeded(deviceId, forgeHost, repo),
-        forgeReady: (deviceId, forgeHost, accounts) =>
+        forgeReady: (deviceId, forgeHost, accounts) => {
+          void supervisor.organizationWaits.recheck({ computerId: deviceId });
           void supervisor.placement
             .resumeDeviceForgeSignInTasks(deviceId, forgeHost, accounts)
             .catch((caught: unknown) => {
               console.warn("[crew] a held task's start after a computer's sign-in failed:", caught);
-            }),
+            });
+        },
       });
       deviceSetup = setup;
       repos.onRunsOn((repo) => setup.runsOnChanged(repo));

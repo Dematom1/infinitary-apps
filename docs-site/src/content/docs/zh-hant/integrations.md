@@ -43,6 +43,7 @@ Infinitary 如何用它來複製專案、提出變更，請看 [專案](/zh-hant
 
 - **GitHub**：在瀏覽器裡的 GitHub 頁面輸入一組代碼。
   如果大副所在的電腦上有 GitHub CLI，而你的組織封鎖了 Infinitary 這類應用程式，**使用 GitHub CLI** 會沿用 GitHub CLI 已有的登入。
+  屆時你會看到什麼，以及另一種方法，請參閱[封鎖 Infinitary 的組織](/zh-hant/projects/#an-organization-that-blocks-infinitary)。
 - **GitLab**：在瀏覽器裡登入，或貼上一把金鑰，gitlab.com 或你自己的 GitLab 伺服器都可以。
 - **GitHub Enterprise**：在你自己的伺服器上產生一把金鑰，貼到這裡。
 - **Bitbucket**：在你的 Atlassian 帳號產生一個 API token，貼到這裡，用於 bitbucket.org。

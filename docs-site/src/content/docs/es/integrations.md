@@ -43,6 +43,7 @@ Consulta [Proyectos](/es/projects/#your-github-gitlab-or-bitbucket-sign-in) para
 
 - **GitHub**: escribes un código en la página de GitHub en tu navegador.
   Si GitHub CLI está en la computadora donde vive tu primer oficial y tu organización bloquea apps como Infinitary, **Usar GitHub CLI** usa el inicio de sesión que ya tiene GitHub CLI.
+  Consulta [Una organización que bloquea Infinitary](/es/projects/#an-organization-that-blocks-infinitary) para saber qué ves entonces y cuál es la otra manera de seguir.
 - **GitLab**: inicias sesión en tu navegador o pegas una clave, en gitlab.com o en tu propio servidor de GitLab.
 - **GitHub Enterprise**: creas una clave en tu propio servidor y la pegas aquí.
 - **Bitbucket**: creas un token de API en tu cuenta de Atlassian y lo pegas aquí, para bitbucket.org.

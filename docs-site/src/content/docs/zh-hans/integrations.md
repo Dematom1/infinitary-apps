@@ -43,6 +43,7 @@ Infinitary 如何用它克隆项目和提交改动，请参阅[项目](/zh-hans/
 
 - **GitHub**：你在浏览器中打开的 GitHub 页面上输入一个代码。
   如果大副所在的电脑上装有 GitHub CLI，而你的组织阻止 Infinitary 这类应用，“**使用 GitHub CLI**”会使用 GitHub CLI 已有的登录。
+  届时你会看到什么，以及另一种办法，参见 [阻止 Infinitary 的组织](/zh-hans/projects/#an-organization-that-blocks-infinitary)。
 - **GitLab**：你在浏览器中登录或粘贴密钥，可以在 gitlab.com 上，也可以在你自己的 GitLab 服务器上。
 - **GitHub Enterprise**：你在自己的服务器上生成一个密钥并粘贴到这里。
 - **Bitbucket**：你在 Atlassian 账户中生成一个 API 令牌并粘贴到这里，用于 bitbucket.org。

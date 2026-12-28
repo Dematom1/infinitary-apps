@@ -69,6 +69,20 @@ Bitbucket 專案也可以選擇批次 pull request，它的合併會遵循它在
 如果某個登入失效了，會有一張卡片請你重新登入。
 需要這個登入的工作會等到你登入為止。
 
+### 封鎖 Infinitary 的組織 {#an-organization-that-blocks-infinitary}
+
+GitHub 組織可以限制哪些應用程式能開啟它的私人專案；在組織核准之前，GitHub 會對 Infinitary 隱藏這些專案。
+GitHub 指明是哪個組織時，**加入專案** 和大副也會指明，無法開始的任務會在一張寫明該組織的卡片上等待。
+有兩種方法可以繼續：
+
+- 組織的擁有者在 GitHub 的 Infinitary 頁面上核准它，卡片上有該頁面的連結。
+  成員可以在同一頁面請求核准。
+- 你在執行任務的電腦的 **設定 → 整合** 中選擇 **使用 GitHub CLI**。
+  只有在你選擇之後，Infinitary 才會向 GitHub CLI 索取登入。
+
+如果組織要求的是它的單一登入，卡片會連結到 GitHub 上的那個頁面。
+GitHub 允許開啟專案後，任務會自行開始。
+
 ### 同一程式碼主機上的多個帳號 {#several-accounts-on-one-host}
 
 你可以用多個帳號登入 GitHub、GitLab、GitHub Enterprise 或 Bitbucket，每個專案在所有事情上都只用其中一個帳號：複製、推送、它的 pull request，以及它的提交所帶的名字。

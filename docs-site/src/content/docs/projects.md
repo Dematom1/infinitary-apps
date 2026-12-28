@@ -69,6 +69,20 @@ Your sign-in stays on the computer where your first mate lives.
 If a sign-in stops working, a card asks you to sign in again.
 Work that needs it waits until you do.
 
+### An organization that blocks Infinitary
+
+A GitHub organization can limit which apps open its private projects, and GitHub hides them from Infinitary until the organization approves it.
+When GitHub names the organization, **Add project** and your first mate name it too, and a task that cannot start waits on a card that names it.
+There are two ways on:
+
+- One of the organization's owners approves Infinitary on GitHub's page for it, which the card links to.
+  A member can ask them to on the same page.
+- You choose **Use GitHub CLI** in **Settings → Integrations**, on the computer where the task runs.
+  Infinitary asks GitHub CLI for its sign-in only once you choose it.
+
+If the organization asks for its single sign-on instead, the card links to that page on GitHub.
+The task starts by itself once GitHub opens the project.
+
 ### Several accounts on one host
 
 You can sign in to GitHub, GitLab, GitHub Enterprise or Bitbucket with more than one account, and each project uses exactly one of them for everything: cloning, pushing, its pull requests and the name its commits carry.

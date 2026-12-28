@@ -43,6 +43,7 @@ description: ربط GitHub وGitLab وBitbucket وGoogle وخوادم MCP كي �
 
 - **GitHub**: تُدخل رمزًا في صفحة GitHub في متصفحك.
   إذا كان GitHub CLI على الحاسوب الذي يقيم عليه نائب القبطان وكانت مؤسستك تحظر تطبيقات مثل Infinitary، فإن **استخدام GitHub CLI** يستخدم تسجيل الدخول الذي يحمله GitHub CLI بالفعل.
+  انظر [مؤسسة تحظر Infinitary](/ar/projects/#an-organization-that-blocks-infinitary) لمعرفة ما تراه حينها، والطريقة الأخرى للمتابعة.
 - **GitLab**: تسجّل الدخول في متصفحك أو تلصق مفتاحًا، على gitlab.com أو على خادم GitLab الخاص بك.
 - **GitHub Enterprise**: تُنشئ مفتاحًا على خادمك الخاص وتلصقه هنا.
 - **Bitbucket**: تُنشئ رمز API في حسابك على Atlassian وتلصقه هنا، لـ bitbucket.org.

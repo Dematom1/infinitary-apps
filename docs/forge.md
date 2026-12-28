@@ -287,6 +287,7 @@ GitHub, each GitLab host and each GitHub Enterprise host are shown in Settings -
   It shares its id with "Sign in to GitHub again", which the host's refusal of the sign-in on file raises and which stays whether or not a task waits, until the host answers again or the sign-in is removed, so its action's id (`FORGE_SIGN_IN_WAITING_ACTION`, `sign-in-waiting`) marks it as a waiting task's; when the host then refuses the sign-in on file, the same card becomes "Sign in to GitHub again" in place.
   A card saved before that mark counts as a waiting task's only while no sign-in for the host is on file, since the host's refusal needs one.
   DNS, connection, SSH, other-host and unstructured text failures continue through the ordinary stale-ref fallback; they never trigger GitHub sign-in.
+  A project the host hides because of its organization has a hold of its own ("An organization that blocks the app" below).
 - **The crewmate's pair** (`src/core/pi/forgeTools.ts`): `open_change` offers the pushed branch, on the task's own project or another project the app manages (`repository`, a project it does not manage refused; "A change in another project" below) and onto the branch it names (`base`; the default branch otherwise); `check_change` names the task's change (`change`) and reads raw check and mergeability facts and records evidence-backed declarations without deciding readiness or repair settlement.
   A base other than the default branch is a stacked change's; the app retargets nothing when that branch merges, and the host's own behavior decides where the change then points, which each reading records (`TaskDelivery.prBase`).
   Existing diagnosis, repair and rerun fields remain readable; conflictRepair and captainGuidance retain the captain's approval boundary.
@@ -492,7 +493,33 @@ It is a third way inside the one sign-in store, so everything above `ForgeSignIn
 - **Its row** reads "GitHub · octo" over "clones and pushes · through GitHub CLI · 2 actions"; "Sign out and remove" deletes the app's file only, and GitHub CLI stays signed in for the person's own use.
 - **The owner's earlier verdict**, "ignore any GitHub sign-in already on the Mac", stays the default: GitHub CLI is asked only for a host whose sign-in the person chose to make through it (`tests/e2e/forge-seam.spec.ts` keeps asserting that nothing else asks it).
 - **On a computer that runs work**: its own GitHub row offers the same line, and that computer asks its own GitHub CLI ("A computer's own sign-in" below).
-- **Not yet**: the row does not say which of the app's three scopes GitHub CLI's sign-in lacks; and the app cannot tell a blocked organization from a missing repository.
+- **Not yet**: the row does not say which of the app's three scopes GitHub CLI's sign-in lacks.
+
+## An organization that blocks the app
+
+A GitHub organization can limit which apps open its projects, or ask for its own single sign-on, and then a sign-in that works elsewhere is refused there.
+
+- **What GitHub answers**: a private project of an organization that has not approved the app reads 404, as one that does not exist, and git says "Repository not found".
+  Only a read of the organization names the restriction: `GET /user/memberships/orgs/{org}` answers 403 with "the `acme` organization has enabled OAuth App access restrictions".
+  Single sign-on is named by the header `X-GitHub-SSO: required; url=...` on a 403, whose address works for an hour; the header's `partial-results` form refuses nothing.
+  An organization's IP allow list answers 403 with words that open the same way, and is not read as either.
+- **One reading** (`readProjectAccess` in `src/core/forge/providers/github/projectAccess.ts`, `Forge.projectAccess`): `opens`, `hidden`, `blocked` with a `ProjectBlock` (`src/shared/projectBlocks.ts`: the kind, the host, the organization and the page that ends it), or `unknown`.
+  It reads the project, and after a 403 or 404 that names nothing, the membership.
+  A rate limit, a 401, a 5xx or a lost connection is `unknown`, never a verdict, and a page that is not the host's own is dropped.
+  The restriction is read on github.com alone, whose sign-in is an OAuth app's; single sign-on on any GitHub host.
+- **One asker** (`ProjectBlocks`, `src/core/forge/projectBlocks.ts`): each computer asks with the sign-in that serves the project and keeps an answer for a minute.
+  It is asked only after a refusal, so a project that opens costs no call.
+- **Who says it**: Add project's refusal, `locate_project` and the setup card's answer to the first mate (`blockRefusal`), a merge's and a check reading's failure (`failureWithBlock`), and `plainProblem`'s line, which reads the app's sentence or GitHub's own words and otherwise keeps "could not be found where it lives".
+- **Two ways on**: an owner approves Infinitary on GitHub's page for its authorization, where a member can ask them to, or the person chooses Use GitHub CLI in Settings -> Integrations, whose sign-in the restriction does not cover.
+  GitHub CLI is never asked until the person chooses it.
+  Single sign-on covers GitHub CLI's sign-in too, so there the page is the one way.
+- **A task that cannot start waits** (`OrganizationWaits`, `src/core/orchestrator/organizationWaits.ts`), as one that lacks a sign-in does: behind `forge-org:<host>/<organization>`, with `@<device>` for another computer, whether Automatic placement found no computer that can open the project or a computer's own clone was refused.
+  A start on the first mate's computer whose working copy already exists goes on from that copy, as with any refused fetch.
+  The tasks of one organization on one computer share one card, which names the organization, links its page and, for one that has not approved the app, opens that computer's sign-in in Integrations.
+  The app asks again every two minutes while a task waits, and as soon as a sign-in on that computer changes; it asks past a kept answer.
+  Only an answer that no longer names a block lets the task go: the project opens, or is plainly hidden, which the start itself then says.
+  An unknown answer keeps the hold, and so does another computer's project that turns plainly hidden, since its facts call that unknown.
+  The card comes down once no task holds its gate; a single sign-on card still up takes a newer address after half an hour.
 
 ## GitLab sign-in and projects
 

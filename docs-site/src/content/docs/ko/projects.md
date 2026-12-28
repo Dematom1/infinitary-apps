@@ -69,6 +69,20 @@ Bitbucket 프로젝트에서도 GitHub, GitLab처럼 선원들이 프로젝트�
 로그인이 작동하지 않게 되면 카드가 다시 로그인해 달라고 해요.
 로그인이 필요한 작업은 다시 로그인할 때까지 기다려요.
 
+### Infinitary를 막는 조직 {#an-organization-that-blocks-infinitary}
+
+GitHub 조직은 비공개 프로젝트를 열 수 있는 앱을 제한할 수 있고, GitHub는 조직이 승인할 때까지 그 프로젝트를 Infinitary에 숨겨요.
+GitHub가 조직 이름을 알려 주면 **프로젝트 추가**와 일등항해사도 그 이름을 알려 주고, 시작할 수 없는 작업은 조직 이름이 적힌 카드에서 기다려요.
+계속하는 방법은 두 가지예요.
+
+- 조직 소유자가 카드에 링크된 GitHub의 Infinitary 페이지에서 승인해요.
+  구성원은 같은 페이지에서 승인을 요청할 수 있어요.
+- 작업이 실행되는 컴퓨터의 **설정 → 연동**에서 **GitHub CLI 사용**을 선택해요.
+  Infinitary는 이것을 선택한 뒤에만 GitHub CLI에 로그인을 요청해요.
+
+조직이 대신 통합 로그인을 요구하면 카드가 GitHub의 그 페이지로 연결돼요.
+GitHub에서 프로젝트가 열리면 작업이 저절로 시작해요.
+
 ### 한 코드 호스트의 여러 계정 {#several-accounts-on-one-host}
 
 GitHub, GitLab, GitHub Enterprise, Bitbucket에 계정 여러 개로 로그인할 수 있고, 각 프로젝트는 복제, 푸시, 끌어오기 요청, 커밋에 남는 이름까지 모든 일에 그중 정확히 하나를 써요.

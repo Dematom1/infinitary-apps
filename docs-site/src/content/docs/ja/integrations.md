@@ -43,6 +43,7 @@ Infinitary がこのサインインを使ってプロジェクトをクローン
 
 - **GitHub**：ブラウザで開いた GitHub のページにコードを入力します。
   一等航海士がいるコンピューターに GitHub CLI があり、組織が Infinitary のようなアプリをブロックしている場合は、**GitHub CLI を使う** で GitHub CLI がすでに持っているサインインを使います。
+  そのときの表示ともう 1 つの方法は、[Infinitary をブロックする組織](/ja/projects/#an-organization-that-blocks-infinitary)を参照してください。
 - **GitLab**：gitlab.com またはあなた自身の GitLab サーバーで、ブラウザでサインインするか、キーを貼り付けます。
 - **GitHub Enterprise**：あなた自身のサーバーでキーを作成し、ここに貼り付けます。
 - **Bitbucket**：bitbucket.org 用に、Atlassian アカウントで API トークンを作成し、ここに貼り付けます。

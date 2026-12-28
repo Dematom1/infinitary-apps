@@ -491,7 +491,7 @@ export type CoreServices = {
   /** The home's forge wiring, for its project lists and the read of the person's star on the project. */
   homeForges: Pick<
     import("./forge/homeForges").HomeForges,
-    "projects" | "projectsListed" | "readStar"
+    "projects" | "projectsListed" | "projectBlock" | "readStar"
   >;
   /** The code-host account a project at an origin is added with (`HomeForges.accountToAdd`). */
   forgeAccountToAdd: (origin: string) => Promise<import("./forge/homeForges").AccountToAdd>;

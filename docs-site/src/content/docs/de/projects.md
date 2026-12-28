@@ -69,6 +69,20 @@ Deine Anmeldung bleibt auf dem Computer, auf dem dein erster Offizier lebt.
 Wenn eine Anmeldung nicht mehr funktioniert, bittet dich eine Karte, dich erneut anzumelden.
 Arbeit, die sie braucht, wartet, bis du das getan hast.
 
+### Eine Organisation, die Infinitary blockiert {#an-organization-that-blocks-infinitary}
+
+Eine GitHub-Organisation kann einschränken, welche Apps ihre privaten Projekte öffnen, und GitHub verbirgt sie vor Infinitary, bis die Organisation es genehmigt.
+Wenn GitHub die Organisation nennt, nennen auch **Projekt hinzufügen** und dein erster Offizier sie, und eine Aufgabe, die nicht starten kann, wartet auf einer Karte, die sie nennt.
+Es gibt zwei Wege weiter:
+
+- Ein Owner der Organisation genehmigt Infinitary auf dessen Seite bei GitHub, auf die die Karte verlinkt.
+  Ein Mitglied kann auf derselben Seite darum bitten.
+- Du wählst **GitHub CLI verwenden** unter **Einstellungen → Integrationen**, auf dem Computer, auf dem die Aufgabe läuft.
+  Infinitary fragt GitHub CLI erst nach seiner Anmeldung, wenn du das gewählt hast.
+
+Wenn die Organisation stattdessen ihr Single Sign-on verlangt, verlinkt die Karte auf diese Seite bei GitHub.
+Die Aufgabe startet von selbst, sobald GitHub das Projekt öffnet.
+
 ### Mehrere Konten bei einem Code-Host {#several-accounts-on-one-host}
 
 Du kannst dich bei GitHub, GitLab, GitHub Enterprise oder Bitbucket mit mehr als einem Konto anmelden, und jedes Projekt nutzt für alles genau eines davon: zum Klonen, zum Pushen, für seine Pull Requests und für den Namen, den seine Commits tragen.

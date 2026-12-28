@@ -12,6 +12,7 @@ import {
   type PlacementFacts,
   type PlacementFactsRequest,
 } from "@shared/placement";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import { runtimeOfTool } from "@shared/runsIn";
 import type { ComputerSignIns } from "@shared/signIns";
 import { type WorkOrderResponse, workOrders } from "@shared/work";
@@ -22,7 +23,7 @@ import { captureLoginPath, hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
 import { programOutput } from "../programThread";
 import { onSearchPath } from "../userBin";
-import { forgeAuthRequired } from "../workspace/forgeAuth";
+import { forgeAuthRequired, projectRefused } from "../workspace/forgeAuth";
 import { git } from "../workspace/git";
 
 /** Where Windows keeps its MachineGuid, which every account may read. */
@@ -112,10 +113,16 @@ function identityHash(identity: string): string {
 export async function readPlacementFacts(
   request: PlacementFactsRequest,
   cwd: string,
-  options: { signal?: AbortSignal; knownForgeHosts?: readonly KnownForgeHost[] } = {},
+  options: {
+    signal?: AbortSignal;
+    knownForgeHosts?: readonly KnownForgeHost[];
+    /** What the host names as stopping this computer's sign-in from the project (`ProjectBlocks`). */
+    projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>;
+  } = {},
 ): Promise<PlacementFacts> {
   const { signal } = options;
   let signIn: string | undefined;
+  let block: ProjectBlock | undefined;
   const ended = signal ? aborted(signal) : undefined;
   const until = <T>(work: Promise<T>): Promise<T | undefined> =>
     ended ? Promise.race([work, ended]) : work;
@@ -162,13 +169,17 @@ export async function readPlacementFacts(
       return "available";
     } catch (caught) {
       if (limit.aborted) return "unknown";
-      settled = true;
-      // git's refusal for want of a sign-in the app makes is the one failure
-      // that proves something: the start's own fetch would be refused the
-      // same way (INF-9012). Every other failure is unknown, never spare
-      // capacity.
+      // Two failures prove something, since the start's own fetch would be
+      // refused the same way: git's refusal for want of a sign-in the app
+      // makes (INF-9012), and a project the host refused where it names the
+      // organization that stops the sign-in. Every other failure is unknown,
+      // never spare capacity.
       signIn = forgeAuthRequired(request.origin, caught, options.knownForgeHosts)?.host;
-      return signIn ? "unavailable" : "unknown";
+      if (!signIn && projectRefused(request.origin, caught, options.knownForgeHosts))
+        block = await options.projectBlock?.(request.origin).catch(() => undefined);
+      if (limit.aborted) return "unknown";
+      settled = true;
+      return signIn || block ? "unavailable" : "unknown";
     }
   };
   const [projectAccess] = await Promise.all([until(access()), until(read())]);
@@ -185,6 +196,7 @@ export async function readPlacementFacts(
     tools: Object.fromEntries(request.tools.map((tool) => [tool, tools[tool] ?? "unknown"])),
     projectAccess: projectAccess ?? "unknown",
     ...(projectAccess === "unavailable" && signIn ? { projectSignIn: signIn } : {}),
+    ...(projectAccess === "unavailable" && block ? { projectBlock: block } : {}),
     ...(unanswered ? { projectUnanswered: true as const } : {}),
   };
 }
@@ -211,11 +223,12 @@ export async function answerPlacementFacts(
   args: unknown,
   cwd: string,
   signIns: () => Promise<ComputerSignIns | null>,
+  projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>,
 ): Promise<WorkOrderResponse<typeof PLACEMENT_FACTS_ORDER>> {
   const [request] = workOrders[PLACEMENT_FACTS_ORDER].request.parse(args);
   const signal = AbortSignal.timeout(PLACEMENT_FACTS_ANSWER_MS);
   const [facts, accounts] = await Promise.all([
-    readPlacementFacts(request, cwd, { signal }),
+    readPlacementFacts(request, cwd, { signal, ...(projectBlock ? { projectBlock } : {}) }),
     Promise.race([signIns().catch(() => null), aborted(signal).then(() => null)]),
   ]);
   return { ...facts, signIns: accounts };

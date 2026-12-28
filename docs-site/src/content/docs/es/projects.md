@@ -69,6 +69,20 @@ Tu inicio de sesión se queda en la computadora donde vive tu primer oficial.
 Si un inicio de sesión deja de funcionar, una tarjeta te pide que vuelvas a iniciar sesión.
 El trabajo que lo necesita espera hasta que lo hagas.
 
+### Una organización que bloquea Infinitary {#an-organization-that-blocks-infinitary}
+
+Una organización de GitHub puede limitar qué apps abren sus proyectos privados, y GitHub los oculta a Infinitary hasta que la organización lo apruebe.
+Cuando GitHub nombra la organización, **Agregar proyecto** y tu primer oficial también la nombran, y una tarea que no puede iniciarse espera en una tarjeta que la nombra.
+Hay dos maneras de seguir:
+
+- Uno de los propietarios de la organización aprueba Infinitary en su página de GitHub, a la que enlaza la tarjeta.
+  Un miembro puede pedírselo en la misma página.
+- Eliges **Usar GitHub CLI** en **Configuración → Integraciones**, en la computadora donde se ejecuta la tarea.
+  Infinitary le pide a GitHub CLI su inicio de sesión solo cuando lo eliges.
+
+Si la organización exige en cambio su inicio de sesión único, la tarjeta enlaza a esa página de GitHub.
+La tarea se inicia sola cuando GitHub abra el proyecto.
+
 ### Varias cuentas en un mismo sitio que aloja el código {#several-accounts-on-one-host}
 
 Puedes iniciar sesión en GitHub, GitLab, GitHub Enterprise o Bitbucket con más de una cuenta, y cada proyecto usa exactamente una de ellas para todo: clonar, insertar, sus solicitudes de incorporación de cambios y el nombre que llevan sus confirmaciones.

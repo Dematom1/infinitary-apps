@@ -67,6 +67,7 @@ import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
 import { momentsUnsaid } from "./momentsUnsaid";
+import { OrganizationWaits } from "./organizationWaits";
 import { endCritiqueAway, PLAN_CRITIQUE } from "./planCritiques";
 import {
   checkPlanDeclaration,
@@ -230,6 +231,8 @@ export class CrewSupervisor {
   private readonly stopReportsHeard: () => void;
   /** Takes a sign-in card where projects live down once nothing waits on it (#2089). */
   readonly forgeSignInWaits: ForgeSignInWaits;
+  /** Tasks an organization keeps from starting, their cards and the recheck that ends them. */
+  readonly organizationWaits: OrganizationWaits;
   /** A rule's notes as a file: bound once the Scheduler exists, which is built after the crew. */
   private ruleNotes: RuleNotes | undefined;
 
@@ -318,6 +321,9 @@ export class CrewSupervisor {
       },
       get inPlaceWork() {
         return supervisor.inPlaceWork;
+      },
+      get organizationWaits() {
+        return supervisor.organizationWaits;
       },
       get intake() {
         return supervisor.intake;
@@ -739,6 +745,30 @@ export class CrewSupervisor {
         values: () => this.cards.values(),
         withdraw: (id, reason) => this.cards.hostCards.withdrawHostCard(id, reason),
       },
+      disposed: () => this.disposed,
+    });
+    const { projectReading, automaticPlacement } = options;
+    this.organizationWaits = new OrganizationWaits({
+      tasks: {
+        get: (id) => options.tasks.get(id),
+        listOpen: () => options.tasks.listOpen(),
+        onChange: (listener) => options.tasks.onChange(listener),
+        hold: (id, gate) => options.tasks.starts.returnStart(id, { kind: "held", gate }),
+        lift: (id, line) => options.tasks.placement.setGate(id, null, line),
+      },
+      repo: (id) => options.repos.get(id),
+      cards: {
+        values: () => this.cards.values(),
+        raise: (card) => this.cards.hostCards.raiseHostCard(card),
+        withdraw: (id, reason) => this.cards.hostCards.withdrawHostCard(id, reason),
+      },
+      ...(projectReading ? { read: projectReading } : {}),
+      ...(automaticPlacement
+        ? { readOn: (deviceId, origin) => automaticPlacement.projectReadingOn(deviceId, origin) }
+        : {}),
+      placeOf: (deviceId) => options.machines?.placeOf(deviceId),
+      dispatch: (taskId) => this.starts.dispatchQueuedTask(taskId),
+      now: this.now,
       disposed: () => this.disposed,
     });
     this.stopReportsHeard = options.inbox.onHandled((rows) => {
@@ -1735,6 +1765,7 @@ export class CrewSupervisor {
     this.stopDirectionWatch();
     this.stopMergeUseWatch?.();
     this.forgeSignInWaits.dispose();
+    this.organizationWaits.dispose();
     // Each program runs again from its record at the next start.
     this.programs.dispose();
     this.watch.stopWatchdog();

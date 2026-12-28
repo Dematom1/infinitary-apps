@@ -12,6 +12,7 @@ import { mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { forgeOf, forgePlace, type KnownForgeHost } from "@shared/forge";
 import { type SaidPart, saidLine, saidPart } from "@shared/i18n/said";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import type { ContainerRuntime, RuntimeFact } from "@shared/runsIn";
 import { cutText } from "@shared/textCut";
 import {
@@ -40,7 +41,12 @@ import { bundleRef, commitOf, sha256Of, takeBundle } from "../workspace/bundles"
 import { changeFileStats } from "../workspace/changeFileStats";
 import { cloneProject, objectFormatOf, originAnswers } from "../workspace/clone";
 import { copyKeeper } from "../workspace/copyKeeper";
-import { ForgeAuthRequiredError, forgeAuthRequired } from "../workspace/forgeAuth";
+import {
+  ForgeAuthRequiredError,
+  forgeAuthRequired,
+  OrganizationBlocksError,
+  projectRefused,
+} from "../workspace/forgeAuth";
 import {
   checkoutOf,
   git,
@@ -151,6 +157,8 @@ export type WorkingCopiesOptions = Pick<WorkspaceServiceOptions, "pnpm" | "pool"
    * kind, so a refused clone there reads as that host's sign-in being needed.
    */
   knownHosts?: () => readonly KnownForgeHost[];
+  /** What a project's host names as stopping this computer's own sign-in, by `account` where one is named, from it. */
+  projectBlock?: (origin: string, account?: string) => Promise<ProjectBlock | undefined>;
   /** The free disk space where working copies go, in bytes; the disk's own reading unless named. */
   freeBytes?: (dir: string) => number;
   /**
@@ -205,6 +213,7 @@ export class WorkingCopies {
   /** Tasks whose commands run in a container, as the order making their copy said. */
   private readonly contained = new Set<string>();
   private readonly signedInTo: (host: string) => boolean;
+  private readonly projectBlock: WorkingCopiesOptions["projectBlock"];
   private readonly gitCreated: WorkingCopiesOptions["gitCreated"];
   private readonly runtimeFact: NonNullable<WorkingCopiesOptions["runtimeFact"]>;
   private readonly signedInAs: (host: string, account: string) => boolean;
@@ -230,6 +239,7 @@ export class WorkingCopies {
     this.signedInTo = options.signedInTo ?? (() => false);
     this.gitCreated = options.gitCreated;
     this.runtimeFact = options.runtimeFact ?? ((runtime) => runtimeFact(runtime));
+    this.projectBlock = options.projectBlock;
     this.signedInAs = options.signedInAs ?? (() => true);
     this.knownHosts = options.knownHosts ?? (() => []);
     this.worktreesDir = worktreesDirOf(dataDir);
@@ -798,7 +808,12 @@ export class WorkingCopies {
       return { dir, cloned: true };
     } catch (caught) {
       await rm(making, { recursive: true, force: true }).catch(() => undefined);
-      throw forgeAuthRequired(origin, caught, this.knownHosts()) ?? caught;
+      const signIn = forgeAuthRequired(origin, caught, this.knownHosts());
+      if (signIn) throw signIn;
+      const block = projectRefused(origin, caught, this.knownHosts())
+        ? await this.projectBlock?.(origin, this.originAccounts.get(origin)).catch(() => undefined)
+        : undefined;
+      throw block ? new OrganizationBlocksError(block) : caught;
     }
   }
 

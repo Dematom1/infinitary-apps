@@ -38,6 +38,7 @@ import {
   isFullCommitId,
   isSignInForgeFailure,
   type MergeAnswer,
+  type ProjectReading,
   SEND_DRAFT_OPERATION,
   type TeamQueueLeftovers,
   unconfirmedMerge,
@@ -53,6 +54,7 @@ import { GitHubContributions } from "./contributions";
 import { GitHubDownloads } from "./downloads";
 import { answerFailureOf, failureOf, graphqlDataOf, retryAfterSecondsOf } from "./failures";
 import { EXPLAINED_OPEN_REFUSALS, readOpenRefusalFacts } from "./openRefusal";
+import { readProjectAccess } from "./projectAccess";
 import { checksReadRecord } from "./recordChecks";
 import { GitHubReleaseUploads, githubUploadOrigin } from "./releaseUploads";
 import { REVIEW_QUERY, reviewOfAnswer } from "./reviews";
@@ -407,6 +409,18 @@ export class GitHubForge implements Forge {
       if (caught instanceof ForgeError && caught.failure === "not-found") return null;
       throw caught;
     }
+  }
+
+  /** What GitHub says of this sign-in and the project, naming an organization that stops it. */
+  projectAccess(): Promise<ProjectReading> {
+    const { owner, name } = this.location;
+    if (!owner || !name) return Promise.resolve({ reads: "unknown" });
+    return readProjectAccess({
+      host: this.host ?? GITHUB_COM,
+      owner,
+      name,
+      get: (path) => this.apiCall("GET", path),
+    });
   }
 
   async defaultBranch(): Promise<string> {
@@ -1618,6 +1632,7 @@ export class GitHubForge implements Forge {
     const reset = Number(response.headers.get("x-ratelimit-reset"));
     const limit = Number(response.headers.get("x-ratelimit-limit"));
     const poll = Number(response.headers.get("x-poll-interval"));
+    const sso = response.headers.get("x-github-sso");
     const answerOf = (body: string): ForgeApiResponse => ({
       status: response.status,
       requestId: response.headers.get("x-github-request-id"),
@@ -1633,6 +1648,7 @@ export class GitHubForge implements Forge {
       retryAfterSeconds: retryAfterSecondsOf(response.headers.get("retry-after"), Date.now()),
       ...(Number.isFinite(poll) && poll > 0 ? { pollIntervalSeconds: poll } : {}),
       link: response.headers.get("link"),
+      ...(sso ? { sso } : {}),
       body,
     });
     return answerOf(new TextDecoder().decode(await gatewayAnswerBytes(response, answerOf)));
