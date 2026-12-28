@@ -102,7 +102,8 @@ export function Fold({
 
 /** The quarter-turn caret a fold's row leads with: toward its label while closed, down while open. */
 export function FoldCaret({ open }: { open: boolean }) {
-  const rtl = document.documentElement.dir === "rtl";
+  // Drawn to static markup too, where there is no page to read the direction from.
+  const rtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const turned = rtl ? "rotate(-90deg)" : "rotate(90deg)";
   return (
     <span
