@@ -1,0 +1,97 @@
+package com.getinfinitary.app
+
+import android.app.Application
+import android.net.Uri
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.webkit.WebMessageCompat
+import com.getinfinitary.kit.PhoneJson
+import com.getinfinitary.kit.StandInComputer
+import com.getinfinitary.kit.StandInComputer.Companion.json
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+
+/**
+ * The question before Discard stays where the person reads it as the computer rewrites the card's checks line. The bug:
+ * the rewrite took the line away until its new page drew, so the shorter card fell back to its top and the question's
+ * buttons ended below a small phone's screen (CardsSwipeJourney's Discard steps, on the 320 by 640 dp emulator).
+ *
+ * Data: `MergeCardFixture`'s card, its status line in the words the computer writes, and the heights that emulator drew.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    application = Application::class, sdk = [35], qualifiers = "w320dp-h640dp-mdpi", instrumentedPackages = ["androidx.webkit"],
+    shadows = [StandInWebView::class, StandInMessages::class, StandInFeatures::class],
+)
+class CardStatusLineRewrittenTest : PhoneScreenFixture() {
+    private val window get() = (compose as AndroidComposeTestRule<*, *>).activity.window.decorView
+    private var asked = 0
+
+    private fun line(minutes: Int) = "<div data-inf-settle-facts>Passed in ${minutes}m · Merging closes this task</div>"
+
+    private fun card(minutes: Int) = MergeCardFixture.card + mapOf(
+        "body" to "<p>The chart marks the test buoy outside the channel.</p>${line(minutes)}",
+        "requiredActions" to emptyList<Any>(), "afterMerge" to emptyList<Any>(), "attachment" to null,
+        "actions" to listOf(
+            mapOf("id" to "discard", "label" to "Discard", "danger" to true, "confirmDiscard" to true, "effect" to mapOf("kind" to "settle", "mode" to "discard")),
+            mapOf("id" to "merge", "label" to "Merge", "default" to true, "effect" to mapOf("kind" to "merge", "after" to "close")),
+        ),
+    )
+
+    private fun pages(view: View = window): List<CardBody> =
+        if (view is CardBody) listOf(view) else (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { pages(group.getChildAt(it)) } } ?: emptyList()
+
+    /** What the card's own page tells the app. */
+    private fun CardBody.says(vararg message: Pair<String, Any?>) {
+        val words = PhoneJson.write(json(mapOf("id" to ++asked, "message" to mapOf(*message))))
+        compose.runOnUiThread {
+            Shadow.extract<StandInWebView>(this).listener.onPostMessage(this, WebMessageCompat(words), Uri.parse("https://appassets.androidplatform.net"), true, NoReply)
+        }
+        compose.waitForIdle()
+    }
+
+    /** The one page that came since `before`. */
+    private fun pageAfter(before: List<CardBody>): CardBody {
+        until { pages().any { it !in before } }
+        return pages().single { it !in before }
+    }
+
+    @Test fun theDiscardQuestionStaysPutAsTheChecksLineIsRewritten() {
+        val computer = StandInComputer()
+        inReach(computer, cards = json(listOf(card(minutes = 5))), decoding = Dispatchers.Main)
+        val body = pageAfter(emptyList())
+        body.says("type" to "mounted", "facts" to line(5))
+        body.says("type" to "drawn", "height" to 68)
+        val strip = pageAfter(listOf(body))
+        strip.says("type" to "drawn", "height" to 79)
+
+        compose.onNodeWithTag("card-action-discard").performScrollTo().performClick()
+        compose.waitForIdle()
+        val cancel = compose.onNodeWithTag("card-discard-cancel")
+        cancel.assertIsDisplayed()
+        val place = cancel.getUnclippedBoundsInRoot()
+        fun stays(moment: String) = assertEquals("Cancel's place $moment", place, cancel.getUnclippedBoundsInRoot())
+
+        computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to json(listOf(card(minutes = 6))))
+        val rewritten = pageAfter(listOf(body, strip))
+        stays("as the body is drawn again")
+        rewritten.says("type" to "mounted", "facts" to line(6))
+        val line = pageAfter(listOf(body, strip, rewritten))
+        stays("as the new line's page loads")
+        rewritten.says("type" to "drawn", "height" to 68)
+        line.says("type" to "drawn", "height" to 79)
+        stays("once the new line drew")
+        cancel.assertIsDisplayed()
+    }
+}
