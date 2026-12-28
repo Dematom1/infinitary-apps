@@ -1290,10 +1290,10 @@ internal fun CardPage(
                 CardHead(card, keyboardNow, keyboardDown)
                 if (card.isPast) PastEnding(card)
                 CardSteps(card, beforeBody = true)
-                val bodyHeight = if (height > 0) height.dp else 48.dp
+                val bodyHeight = if (height > 0) pageHeight(height, density) else 48.dp
                 // Until the body draws in this page, its place stands at the height it last drew; the WebView itself keeps the
                 // placeholder's height until then, since Home's frost counts only the heights bodies drew (`PhoneGpu`).
-                val bodyPlace = if (height > 0) 0.dp else keptHeight.dp
+                val bodyPlace = if (height > 0) 0.dp else pageHeight(keptHeight, density)
                 // A card past the cap holds its body's last height with no page, so the row keeps its place without a WebView.
                 // A stopped body's notice takes its place, and Retry builds the body again from the drafts' fill.
                 if (!keepsBody) Box(placesBody.fillMaxWidth().height(maxOf(bodyHeight, bodyPlace)).testTag("card-body-held"))

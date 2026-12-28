@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,6 +53,7 @@ private fun CardFactsStrip(card: PhoneCard, facts: String, session: PhoneSession
     val colorTheme = LocalColorTheme.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
     val stripCard = remember(card, facts) { card.factsStrip(facts) }
     var height by remember(stripCard, dark, colorTheme) { mutableIntStateOf(0) }
     var stopped by remember(stripCard, dark, colorTheme) { mutableStateOf(false) }
@@ -60,7 +62,7 @@ private fun CardFactsStrip(card: PhoneCard, facts: String, session: PhoneSession
         AndroidView(
             // Until it draws, the strip holds the iPhone's 48 dp, the least a drawn body reports, so the WebView lays its page out.
             // The gap under it is the iPhone foot's spacing; the reply field below sets no margin of its own.
-            modifier = Modifier.fillMaxWidth().padding(bottom = PhoneTheme.space2).height(if (height > 0) height.dp else 48.dp).padding(horizontal = PhoneTheme.space4).testTag("card-facts"),
+            modifier = Modifier.fillMaxWidth().padding(bottom = PhoneTheme.space2).height(if (height > 0) pageHeight(height, density) else 48.dp).padding(horizontal = PhoneTheme.space4).testTag("card-facts"),
             factory = { viewContext ->
                 val drew: (Int) -> Unit = { height = it }
                 val events = object : CardBody.Events {
