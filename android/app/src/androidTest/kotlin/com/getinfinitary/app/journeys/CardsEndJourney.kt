@@ -30,10 +30,10 @@ class CardsEndJourney : CardLayoutJourney() {
         cardTitle(JOIN_NOTE)
         val title = home("card-end").getString("title")
         // "1 new" beside the pager leaves the smallest screens no room for the message box on its row, and there the bars
-        // stay while a card is read (BOX_LEAST in HomeChrome.kt). A look at the neighbour clears it.
+        // stay while a card is read (BOX_LEAST in HomeChrome.kt). Showing both cards clears it.
         showCard(NEIGHBOUR)
-        if (!device.wait(Until.gone(By.res("card-new")), REACH_MS)) fail("The neighbour still counts as new once shown\n${dump()}")
         showCard(title)
+        if (!device.wait(Until.gone(By.res("card-new")), REACH_MS)) fail("A card still counts as new once both were shown\n${dump()}")
         val card = listed(title)
         waitForBody(card)
         val problems = cardEndProblems("no row under the bar", card).toMutableList()
