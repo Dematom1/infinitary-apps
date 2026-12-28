@@ -546,7 +546,7 @@ A GitHub organization can limit which apps open its projects, or ask for its own
   with `@<device>` for another computer,
   whether Automatic placement found no computer that can open the project or a computer's own clone was refused.
   A start on the first mate's computer whose working copy already exists goes on from that copy, as with any refused fetch.
-  The tasks of one organization on one computer share one card, which names the organization, links its page and, for one that has not approved the app, opens that computer's sign-in in Integrations.
+  The tasks of one organization on one computer share one card, which names the organization, links its page and, for one that has not approved the app, opens that computer's sign-in for the project's account in Integrations.
   The app asks again every two minutes while a task waits, and as soon as a sign-in on that computer changes; it asks past a kept answer.
   Only an answer that no longer names a block lets the task go: the project opens, or is plainly hidden, which the start itself then says.
   An unknown answer keeps the hold, and so does another computer's project that turns plainly hidden, since its facts call that unknown.
