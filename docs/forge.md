@@ -3630,11 +3630,11 @@ Its header button and the command Show your batches put up its wide details card
   then one line on why it is held (`checksLead`,
   `src/shared/checkListWords.ts`):
   the check that failed first and how many more failed after it,
-  that the other checks still run,
+  that the other checks still run while only one failed,
   that no check failed and how many were cancelled,
   or only how many failed or did not pass where the host does not say which was first.
   It never says a cancelled check was harmless.
-  Under it stand who has the hold, the repair's latest line in at most two lines, the bar and its counts while checks run, and the early run with a fix;
+  Under it stand who has the hold, the repair's latest line in at most two lines, the bar while checks run, with how many wait in the CI's queue beneath it and the other counts on the Checks fold alone, and the early run with a fix;
 - Checks,
   a fold that counts failed,
   cancelled,
@@ -3642,7 +3642,7 @@ Its header button and the command Show your batches put up its wide details card
   `src/renderer/src/design/panel/CheckList.tsx`):
   the failed ones,
   then the cancelled ones under "Cancelled before they finished".
-  Each name drops the words every name repeats and keeps its last part (`shortCheckNames`, `src/shared/checkNames.ts`), with the whole name on rest.
+  Each name drops the words every name repeats and keeps its last part (`shortCheckNames`, `src/shared/checkNames.ts`), with the whole name on rest, for the pointer and the keyboard alike.
   Up to five names take a row each; more are grouped by the words before their brackets, the largest group first, and a group opens to its checks (`checkKinds`);
 - Changes, a fold that counts the batch's changes and opens to them;
 - a table of the changes waiting (change, state, joins), its counts line beside the heading;

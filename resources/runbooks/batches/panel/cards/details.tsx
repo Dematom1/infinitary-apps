@@ -4,10 +4,9 @@ import {
   CheckList,
   ChecksCounts,
   checksCountList,
-  checksLeadWords,
+  ChecksLead,
   Fold,
   focusWithRing,
-  namedCheck,
   type RedChecks,
   redChecks,
   ShowMore,
@@ -350,7 +349,12 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
               <Lead open={open} hold={hold} red={red} running={atHeld?.running ?? 0} />
               {atHeld && atHeld.running > 0 && (
                 <p className="fm-batches-details-checks" data-batches-details-checks="">
-                  <ChecksBar checks={atHeld} now={now} place="details" />
+                  <ChecksBar
+                    checks={atHeld}
+                    now={now}
+                    place="details"
+                    counts={red ? "queue" : "all"}
+                  />
                 </p>
               )}
               {!open.hold && !open.checks && stateOf(open) === "checking" && (
@@ -640,15 +644,12 @@ function Lead({
 }) {
   // The rerun that passed is the hold's own sentence, and nothing is red any more.
   if (hold === "passed") return null;
-  if (red) {
-    const named = namedCheck(red);
-    const whole = "whole" in named ? named.whole : undefined;
+  if (red)
     return (
-      <p className="fm-batches-details-lead" data-batches-details-lead="" title={whole}>
-        {checksLeadWords(named, running > 0)}
+      <p className="fm-batches-details-lead" data-batches-details-lead="">
+        <ChecksLead red={red} running={running > 0} />
       </p>
     );
-  }
   if (stateOf(open) === "checking" && !open.waits?.length) return null;
   return <p data-batches-details-lead="">{stateFull(open)}</p>;
 }

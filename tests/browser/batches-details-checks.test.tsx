@@ -47,8 +47,9 @@ async function draw(repo: PanelBatchRepo, width = 800): Promise<HTMLElement> {
   return host;
 }
 
+/** The lead as it is drawn: a short name's whole one is read out beside it, and drawn on rest. */
 const lead = (host: HTMLElement) =>
-  host.querySelector("[data-batches-details-lead]")?.textContent ?? null;
+  host.querySelector("[data-batches-details-lead] > span > span")?.textContent ?? null;
 const fold = (host: HTMLElement, which: "checks" | "changes") => {
   const button = host.querySelector<HTMLButtonElement>(`[data-batches-details-fold="${which}"]`);
   if (!button) throw new Error(`no ${which} fold drawn`);
@@ -68,7 +69,10 @@ test("batch #3211 opens on the check that failed first, its repair and two folds
   expect(counts(host)).toEqual(["2 failed", "61 cancelled", "88 passed"]);
   expect(fold(host, "changes").textContent).toContain("15");
   const open = host.querySelector("[data-batches-details-open]");
-  for (const name of [...FAILED, ...CANCELLED]) expect(open?.textContent).not.toContain(name);
+  // The first line reads its own check's whole name out once; no other name stands on the card.
+  expect(open?.textContent?.split(FAILED[0] as string)).toHaveLength(2);
+  for (const name of [...FAILED.slice(1), ...CANCELLED])
+    expect(open?.textContent).not.toContain(name);
   expect(open?.querySelectorAll('[data-batches-stop^="member:"]')).toHaveLength(0);
 });
 
@@ -157,7 +161,40 @@ test.each([
   expect(counts(host)).toEqual(counted);
 });
 
-test("while the other checks still run, the card says so and draws their bar", async () => {
+test("the first line's short name is a Tab stop that shows the whole name, as the pointer's rest does", async () => {
+  const host = await draw(repoOf());
+  await userEvent.tab();
+  const short = document.activeElement as HTMLElement;
+  expect(short.closest("[data-batches-details-lead]")).not.toBeNull();
+  await expect.poll(() => document.querySelector("[data-icon-label]")?.textContent).toBe(FAILED[0]);
+  // The browser's own tooltip never shows for the keyboard (docs/keyboard.md, "Facts shown on rest").
+  await userEvent.click(fold(host, "checks"));
+  for (const kind of host.querySelectorAll<HTMLElement>("[data-check-kind]")) kind.click();
+  await expect
+    .poll(() => host.querySelectorAll("[data-checks-list] ul ul li").length)
+    .toBeGreaterThan(40);
+  expect(
+    host.querySelectorAll("[data-batches-details-lead] [title], [data-checks-list] [title]"),
+  ).toHaveLength(0);
+});
+
+test("once more checks failed, the card names the first and counts them while the rest still run", async () => {
+  const three = [...FAILED, CANCELLED[2] as string];
+  const running = hold({ checks: three, cancelled: [] });
+  const checks = {
+    head: running.head as string,
+    at: NOW,
+    passed: 30,
+    failed: 3,
+    cancelled: 0,
+    running: 55,
+    failedNames: three,
+  };
+  const host = await draw(repoOf({ ...running, checks }));
+  expect(lead(host)).toBe("Code checks and build (Linux) failed first, and 2 more after it");
+});
+
+test("while the other checks still run, the card says so, draws their bar and counts them once", async () => {
   const running = hold({ checks: [FAILED[0]], cancelled: [] });
   const host = await draw(
     repoOf({
@@ -176,7 +213,10 @@ test("while the other checks still run, the card says so and draws their bar", a
   expect(lead(host)).toBe(
     "Code checks and build (Linux) failed. The other checks are still running.",
   );
-  expect(host.querySelector("[data-batches-details-checks]")?.textContent).toBe(
+  const bar = host.querySelector("[data-batches-details-checks]");
+  expect(bar?.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
     "30 passed · 1 failed · 57 running",
   );
+  expect(bar?.textContent).toBe("");
+  expect(counts(host)).toEqual(["1 failed", "30 passed", "57 running"]);
 });

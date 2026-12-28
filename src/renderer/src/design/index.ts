@@ -24,7 +24,7 @@ export {
 // the keyboard's focus ring, and the in-place reveal of a group opening.
 // How a list of a project's checks reads: the red ones apart by how they ended, and the one line
 // that names the check that failed first (docs/forge.md, "The Batches panel").
-export { namedCheck, type RedChecks, redChecks } from "@shared/checkNames";
+export { type RedChecks, redChecks } from "@shared/checkNames";
 export {
   DEPENDENCY_VISUAL,
   type ListEdge,
@@ -128,9 +128,9 @@ export { usePopoverPresence } from "./motion";
 export {
   CheckList,
   ChecksCounts,
+  ChecksLead,
   checksCount,
   checksCountList,
-  checksLeadWords,
 } from "./panel/CheckList";
 export { Disclosure, type DisclosureProps } from "./panel/Disclosure";
 export { Empty, type EmptyProps } from "./panel/Empty";

@@ -10,7 +10,7 @@ import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { expect, it } from "vitest";
 import real from "../../../tests/fixtures/batches/batch-checks-3211.json";
 import type { ForgeCheck, ForgeChecks } from "../forge";
-import { checksReading, heldChecks, redNames } from "./redChecks";
+import { checksReading, heldChecks } from "./redChecks";
 import { batchesView } from "./view";
 
 // Intent: the approved plan for the captain's ask about a held batch's wall of 63 check names.
@@ -146,14 +146,17 @@ it("says which check failed first only where the host's own times say so", () =>
 
 it("says only that they did not pass where the reading was incomplete", () => {
   for (const items of readings()) {
-    if (items.length > 2 || redNames(items).length === 0) continue;
+    const red = [
+      ...new Set(items.filter((i) => failedIn(i) || i.state === "cancelled").map((i) => i.name)),
+    ];
+    if (items.length > 2 || red.length === 0) continue;
     const hold = shownHold({ items, complete: false });
     const shown = redChecks(hold.checks, hold.cancelled, hold.firstFailed);
-    expect(shown).toEqual({ failed: [], cancelled: [], unknown: redNames(items) });
-    expect(namedCheck(shown)).toEqual({ count: redNames(items).length, how: "unknown" });
-    expect(checksReading(HEAD, 1, items, { items, complete: false })).not.toHaveProperty(
-      "cancelled",
-    );
+    expect(shown).toEqual({ failed: [], cancelled: [], unknown: red });
+    expect(namedCheck(shown)).toEqual({ count: red.length, how: "unknown" });
+    const reading = checksReading(HEAD, 1, items, { items, complete: false });
+    expect([reading.failed, reading.failedNames]).toEqual([red.length, red]);
+    expect(reading).not.toHaveProperty("cancelled");
   }
 });
 

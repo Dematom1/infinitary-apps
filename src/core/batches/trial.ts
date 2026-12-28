@@ -24,6 +24,7 @@ import {
   promoted,
   refusedOf,
   restoresHeldVersion,
+  sameHeldChecks,
   setFixRefusal,
   setMemberRefusal,
   setTrial,
@@ -595,8 +596,13 @@ export async function followTrial(
     const { checks: failed, skipped: _skipped, ...found } = heldChecks(items, checks);
     const inLine = approvedFixInLine(options, repo, record);
     const current = inLine === record ? record : owner.save(repo.id, inLine);
-    if (!trial.passed && JSON.stringify(trial.failed) === JSON.stringify(failed)) return current;
-    const { passed: _passed, notRun: _notRun, firstFailed: _first, ...run } = trial;
+    const { passed: _passed, failed: before, notRun, firstFailed, ...run } = trial;
+    const kept = before && {
+      checks: before,
+      ...(notRun ? { notRun } : {}),
+      ...(firstFailed !== undefined ? { firstFailed } : {}),
+    };
+    if (!trial.passed && kept && sameHeldChecks(kept, { checks: failed, ...found })) return current;
     const saved = owner.save(repo.id, setTrial(current, repair, { ...run, failed, ...found }));
     if (!trial.failed) {
       options.note(

@@ -21,7 +21,7 @@ import {
 } from "@shared/cards";
 import type { ChangeReceipt, ChangeRecord } from "@shared/change";
 import { checksLead } from "@shared/checkListWords";
-import { CHECK_ROWS, checkKinds, type NamedCheck, shortCheckNames } from "@shared/checkNames";
+import { CHECK_ROWS, checkKinds, shortCheckNames } from "@shared/checkNames";
 import {
   CHECKS_ABSENT_WORDS,
   CHECKS_UNREADABLE_WORDS,
@@ -1541,10 +1541,12 @@ function batchCheck(delivery: TaskDelivery):
   if (kept?.words && (kind === "paused" || kind === "failed")) {
     const link = run ? ` <a href="${run}">${saidMark(BATCH_CHECK_SAID.run)}</a>` : "";
     // The served words name every check for the crew; a person reads the one that failed.
-    const words = kept.checks ? failedLine(kept.checks) : escapeCardText(kept.words);
+    const named = kept.checks;
+    const words = named ? saidMark(checksLead(named)) : escapeCardText(kept.words);
     return {
       dot,
       value: word,
+      ...(named && "whole" in named && named.whole !== named.check ? { rest: named.whole } : {}),
       why: `${words}${link}`,
       ...(history ? { history } : {}),
     };
@@ -1580,17 +1582,10 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
   return `<details class="inf-foot-why" data-history="batch">${saidMark(BATCH_CHECK_SAID.sentBackSummary(entries.length), "summary")}<ul>${items.join("")}</ul></details>`;
 }
 
-/** The failed check by its short name, whole on rest, and how many failed after it. */
-function failedLine(checks: NamedCheck): string {
-  const line = saidMark(checksLead(checks));
-  if ("count" in checks) return line;
-  const { check, whole } = checks;
-  return check === whole ? line : `<span title="${escapeCardText(whole)}">${line}</span>`;
-}
-
 /**
  * The batch's checks that never ran on a sent-back version, in their short names: a few on the
- * line itself, and more as a count that opens to their kinds, so no reader meets a wall of names.
+ * line itself, and more as a count that opens to their kinds, and a kind to its whole names, so
+ * no reader meets a wall of names and the keyboard reaches each one.
  */
 function neverRanThere(names: readonly string[]): string {
   if (names.length === 0) return "";
@@ -1598,9 +1593,11 @@ function neverRanThere(names: readonly string[]): string {
   if (names.length <= CHECK_ROWS)
     return ` ${saidMark(BATCH_CHECK_SAID.neverRan(names.map((name) => short.get(name) ?? name)))}`;
   const kinds = checkKinds(names, short).map(({ kind, members }) => {
-    const whole = members.map((member) => member.name).join("\n");
     const many = members.length > 1 ? ` · ${members.length}` : "";
-    return `<li title="${escapeCardText(whole)}">${escapeCardText(kind)}${many}</li>`;
+    const row = `${escapeCardText(kind)}${many}`;
+    if (members.every(({ name }) => name === kind)) return `<li>${row}</li>`;
+    const whole = members.map(({ name }) => `<li>${escapeCardText(name)}</li>`).join("");
+    return `<li><details><summary>${row}</summary><ul>${whole}</ul></details></li>`;
   });
   return `<details data-never-ran>${saidMark(BATCH_CHECK_SAID.neverRanCount(names.length), "summary")}<ul>${kinds.join("")}</ul></details>`;
 }

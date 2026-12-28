@@ -10,7 +10,6 @@ import {
   type OpenBatch,
   repairRefusalsOf,
 } from "@shared/batches";
-import { namedCheck } from "@shared/checkNames";
 import { changeNumberLabel, forgePlace } from "@shared/forge";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -22,8 +21,8 @@ import {
   Button,
   CheckList,
   ChecksCounts,
+  ChecksLead,
   checksCountList,
-  checksLeadWords,
   Fold,
   Input,
 } from "../design";
@@ -278,7 +277,7 @@ export function BatchHoldPanel({
             data-batch-hold-lead
             style={{ fontSize: "var(--text-sm)", fontWeight: 500, color: "var(--fg-1)" }}
           >
-            {checksLeadWords(namedCheck(red), (running?.running ?? 0) > 0)}
+            <ChecksLead red={red} running={(running?.running ?? 0) > 0} />
           </span>
         )}
         <span data-batch-hold-summary>{summary}</span>

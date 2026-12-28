@@ -3,6 +3,7 @@ import {
   type CheckKind,
   checkKinds,
   type NamedCheck,
+  namedCheck,
   type RedChecks,
   shortCheckNames,
 } from "@shared/checkNames";
@@ -15,9 +16,29 @@ import { StatusDot } from "../core/StatusDot";
 import { FoldCaret } from "./Fold";
 
 /** `checksLead` in the page's language. */
-export function checksLeadWords(named: NamedCheck, running = false): string {
+function leadWords(named: NamedCheck, running: boolean): string {
   const lead = checksLead(named, running);
   return wordSaid(lead) ?? englishOf(lead);
+}
+
+/**
+ * What the checks that did not pass say in one line. A check it names short is a Tab stop, whose
+ * rest shows the whole name, as a row of the list below is.
+ */
+export function ChecksLead({ red, running }: { red: RedChecks; running: boolean }) {
+  const named = namedCheck(red);
+  const cut = "whole" in named && named.whole !== named.check ? named : undefined;
+  const rest = useRestLabel(cut?.whole, { fact: true });
+  return (
+    <span
+      {...rest}
+      style={{ position: "relative", borderRadius: "var(--radius-s)" }}
+      {...(cut ? { tabIndex: 0 } : {})}
+    >
+      <span aria-hidden={cut ? "true" : undefined}>{leadWords(named, running)}</span>
+      {cut && <span style={onlyRead}>{leadWords({ ...cut, check: cut.whole }, running)}</span>}
+    </span>
+  );
 }
 
 export type ChecksCounted = {
@@ -237,7 +258,7 @@ function Kind({ kind }: { kind: CheckKind }) {
           }}
         >
           {kind.members.map(({ name, label }) => (
-            <li key={name} title={name} style={{ overflowWrap: "anywhere" }}>
+            <li key={name} style={{ overflowWrap: "anywhere" }}>
               {label}
             </li>
           ))}

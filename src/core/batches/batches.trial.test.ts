@@ -480,6 +480,30 @@ describe("a held batch's early run with its declared fix", () => {
     expect(home.heard.trialFailed).toHaveLength(1);
   });
 
+  // Intent: the approved plan's rule that each check that did not pass shows as failed or as
+  // cancelled, and as failed when it did both. GitHub's reading can stop part way, and the next
+  // pass reads the rest.
+  it("corrects which checks failed once a reading that stopped part way is whole", async () => {
+    const { home } = await heldWithFix();
+    await confirm(home, FIX);
+    home.host.report([failed("unit-tests"), { name: "journeys", state: "cancelled" }]);
+    home.host.checksProblem = "GitHub could not provide all check runs: 502";
+    await home.pass();
+    const partial = repairTrialOf(home.record());
+    expect(partial?.failed).toEqual(["unit-tests", "journeys"]);
+    expect(partial).not.toHaveProperty("notRun");
+
+    home.host.checksProblem = undefined;
+    await home.pass();
+    expect(repairTrialOf(home.record())).toMatchObject({
+      failed: ["unit-tests", "journeys"],
+      notRun: ["journeys"],
+      firstFailed: "unit-tests",
+    });
+    // The fix's crewmate heard of the failed run once.
+    expect(home.heard.trialFailed).toHaveLength(1);
+  });
+
   it("starts a new run for a new version of the fix in place of the earlier one", async () => {
     const { home, held } = await heldWithFix();
     await confirm(home, FIX);

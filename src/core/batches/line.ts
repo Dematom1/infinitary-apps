@@ -71,7 +71,7 @@ import {
 } from "./repairSet";
 
 export { toldPractice } from "./crewTells";
-export { hold, promoted, release, repaired } from "./heldBatch";
+export { hold, promoted, release, repaired, sameHeldChecks } from "./heldBatch";
 export {
   approvalRefused,
   awaitedJoins,

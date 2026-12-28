@@ -801,10 +801,12 @@ describe("a merge card's batch check for a change sent back before (INF-5097)", 
         },
       ],
     });
-    const [, fold = ""] = /<details data-never-ran>(.*?)<\/details>/s.exec(html) ?? [];
+    const [, fold = ""] = /<details data-never-ran>(.*)<\/details>/s.exec(html) ?? [];
     expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^61 checks never ran there /);
-    expect(fold.match(/<li /g)).toHaveLength(15);
-    expect(fold).toContain(">Desktop journeys · ");
+    // Each kind is a stop the keyboard opens to its checks' whole names, all 61 of them.
+    expect(fold.match(/<li><details><summary>/g)).toHaveLength(15);
+    expect(fold).toContain("<summary>Desktop journeys · 13</summary>");
+    for (const name of batch3211.cancelled) expect(fold).toContain(`<li>${name}</li>`);
     expect(html).not.toContain("Release notes");
   });
 
@@ -817,7 +819,9 @@ describe("a merge card's batch check for a change sent back before (INF-5097)", 
     });
     const [, line = ""] = /data-why="batch">(.*?)<\/p>/s.exec(html) ?? [];
     expect(line.replace(/<[^>]+>/g, "")).toBe("Code checks and build (Linux) failed first");
-    expect(line).toContain(`title="${first}"`);
+    expect(html).toContain(
+      `<span class="inf-foot-rest" data-rest="batch" aria-hidden="true">${first}</span>`,
+    );
   });
 });
 

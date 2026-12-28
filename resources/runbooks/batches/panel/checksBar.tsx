@@ -46,19 +46,24 @@ export function checksTotal(checks: PanelBatchChecks): number {
 
 /**
  * The bar and its counts while checks run: passed, failed, cancelled and running apart, with
- * failed checks red in both and cancelled ones as quiet as a check that says nothing.
+ * failed checks red in both and cancelled ones as quiet as a check that says nothing. Beside a
+ * Checks fold, which counts them too, `counts` is `queue`: under the bar stand only the checks
+ * its CI has not started, which the fold does not tell apart. The bar's name keeps every count.
  */
 export function ChecksBar({
   checks,
   now,
   place,
+  counts: said = "all",
 }: {
   checks: PanelBatchChecks;
   now: number;
   place: "panel" | "details";
+  counts?: "all" | "queue";
 }) {
   const total = checksTotal(checks);
   const counts = barCounts(checks, now);
+  const drawn = said === "all" ? counts : counts.filter(({ kind }) => kind === "queued");
   const width = (count: number) => ({ inlineSize: `${(count / total) * 100}%` });
   return (
     <>
@@ -75,22 +80,24 @@ export function ChecksBar({
           <span className="fm-batches-panel-bar-cancelled" style={width(checks.cancelled ?? 0)} />
         )}
       </span>
-      <span data-batches-checks-said="">
-        {counts.map((count, at) => (
-          <span key={count.kind} data-batches-count={count.kind}>
-            {at > 0 && " · "}
-            <span
-              className={
-                count.kind === "failed" || count.kind === "unknown"
-                  ? "fm-batches-panel-count-failed"
-                  : undefined
-              }
-            >
-              {count.text}
+      {drawn.length > 0 && (
+        <span data-batches-checks-said="">
+          {drawn.map((count, at) => (
+            <span key={count.kind} data-batches-count={count.kind}>
+              {at > 0 && " · "}
+              <span
+                className={
+                  count.kind === "failed" || count.kind === "unknown"
+                    ? "fm-batches-panel-count-failed"
+                    : undefined
+                }
+              >
+                {count.text}
+              </span>
             </span>
-          </span>
-        ))}
-      </span>
+          ))}
+        </span>
+      )}
     </>
   );
 }
