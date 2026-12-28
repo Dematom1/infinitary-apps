@@ -178,7 +178,7 @@ const RUNS = {
           return at.terminal;
         },
         currentSession: () => lives.currentSession ?? null,
-        cleansHere: () => lives.runsOn === null,
+        cleansHere: () => lives.runsOn !== undefined && lives.runsOn !== STUDIO,
       }).delete(due(until))),
     ].sort(),
   "a computer that runs work": async (at: Computer, until: number, lives: Lives = {}) =>
