@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "projects",
       "title": "A held batch says what failed first, not every check",
-      "body": "Show your batches now opens a held batch on the check that failed first, who is fixing it and their latest report. Before, it printed the full name of every check that did not pass, even dozens that were only cancelled. Checks and Changes now fold under it with their counts: failed and cancelled checks are counted apart, long lists group by kind, and a check's whole name shows when you rest on it. The changes waiting, the changes left out and the last day's batches show five rows with a button for the rest. Settings → Projects, a merge card's batch check and Activity name failed checks the same short way.",
+      "body": "Show your batches now opens a held batch on the check that failed first, who is fixing it and their latest report, where it used to print every check that did not pass. Checks and Changes fold under it with counts, failed apart from cancelled; long lists group by kind, and resting on a check shows its whole name. Changes waiting, changes left out and the last day's batches show five rows, with a button for the rest. Settings → Projects, a merge card's batch check and Activity use the same short names.",
       "docsSite": ["projects"],
       "picture": {
         "dark": "batch-panel-names-what-failed-dark.webp",
