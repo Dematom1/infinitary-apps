@@ -508,8 +508,9 @@ internal fun PostSection(post: PhoneCardLinks.Post, on: Boolean, owed: PhoneCard
                 modifier = Modifier.fillMaxWidth().aspectRatio(1200f / 630f).testTag("share-posts-picture"),
             )
             Column(Modifier.padding(PhoneTheme.space3), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(post.title, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.testTag("share-posts-title"))
-                Quiet(post.description)
+                // Both lines are in the card's language, which the phone's need not be.
+                Text(post.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.testTag("share-posts-title"))
+                Text(post.description, style = PhoneFonts.subheadline.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.testTag("share-posts-description"))
             }
         }
         if (owed != null) Text(
