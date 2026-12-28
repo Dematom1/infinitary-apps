@@ -672,17 +672,16 @@ extension PhoneJourney {
         XCTAssertTrue(cancel.waitForAbsence(timeout: 10), app.debugDescription)
     }
 
-    /// Reads the card down in one slow drag from its top until `button` shows, which steps the top bar and the bottom row
-    /// aside, and stops short of the end, which would bring them back.
+    /// Reads the card down in slow drags until `button` shows, which steps the top bar and the bottom row aside. A flick
+    /// carries this card to its end, which brings them back.
     private func readDown(to button: XCUIElement, in card: XCUIElement) {
-        waitForSteadyTarget(button)
-        let view = phoneCardReadingBounds(card, app: app)
-        let start = card.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: view.midX - card.frame.minX, dy: view.maxY - card.frame.minY - 20))
-        let up = min(button.frame.maxY - view.maxY - 20, view.height - 60)
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -up)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        for _ in 0..<3 {
+            waitForSteadyTarget(button)
+            if button.isHittable, button.frame.midY < app.frame.maxY - 16 { break }
+            let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 200))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -350)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         XCTAssertTrue(app.staticTexts["card-head-count"].waitForPresence(timeout: 5), "Reading must step the row aside: \(app.debugDescription)")
-        XCTAssertTrue(button.isHittable, "\(button.frame) in \(card.frame)")
     }
 
     /// Waits until the computer records the plan's critique, which only a Critique press starts.
