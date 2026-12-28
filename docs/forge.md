@@ -521,7 +521,10 @@ A GitHub organization can limit which apps open its projects, or ask for its own
   a start and the first mate,
   each computer asks with the sign-in that serves the project and keeps an answer for a minute.
   A merge and a check reading ask the project's own forge, which they hold already, and keep nothing (`failureWithBlock`).
-  A placement ask names the project's account, so a computer that runs work reads the project and its organization with that account before its first clone (`WorkingCopies.nameAccount` and `blockOf`).
+  A placement ask names the project's account,
+  so a computer that runs work reads the project and its organization with that account before its first clone,
+  without loading its conversations (`ProjectAccounts`,
+  `src/core/helper/projectAccounts.ts`).
   It is asked only after a refusal, so a project that opens costs no call.
 - **Who says it**:
   Add project's refusal,

@@ -118,9 +118,9 @@ export async function readPlacementFacts(
     signal?: AbortSignal;
     knownForgeHosts?: readonly KnownForgeHost[];
     /** Has this computer's git use the account the project uses, before the read's own git runs. */
-    nameAccount?: (origin: string, account: string) => Promise<void>;
-    /** What the host names as stopping the sign-in this computer's git used (`ProjectBlocks`). */
-    projectBlock?: (origin: string) => Promise<ProjectBlock | undefined>;
+    nameAccount?: (origin: string, account: string) => void;
+    /** What the host names as stopping the sign-in this computer's git used (`ProjectBlocks`), by the request's account where it names one. */
+    projectBlock?: (origin: string, account?: string) => Promise<ProjectBlock | undefined>;
   } = {},
 ): Promise<PlacementFacts> {
   const { signal } = options;
@@ -161,7 +161,7 @@ export async function readPlacementFacts(
     // counts them on its load clock (`requestDeadlinesOnLoadClock`).
     const limit = signal ?? AbortSignal.timeout(5_000);
     try {
-      if (request.account) await options.nameAccount?.(request.origin, request.account);
+      if (request.account) options.nameAccount?.(request.origin, request.account);
       // No clone, fetch, copied sign-ins, or generic signed-in inference.
       // The existing git runner supplies this computer's own forge sign-in.
       // A transport failure remains unknown; it is not proof of lost access.
@@ -180,7 +180,9 @@ export async function readPlacementFacts(
       // never spare capacity.
       signIn = forgeAuthRequired(request.origin, caught, options.knownForgeHosts)?.host;
       if (!signIn && projectRefused(request.origin, caught, options.knownForgeHosts))
-        block = await options.projectBlock?.(request.origin).catch(() => undefined);
+        block = await options
+          .projectBlock?.(request.origin, request.account)
+          .catch(() => undefined);
       if (limit.aborted) return "unknown";
       settled = true;
       return signIn || block ? "unavailable" : "unknown";

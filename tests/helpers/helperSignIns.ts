@@ -537,6 +537,7 @@ export async function joined(
   if (options.claudeLogin === "live") signIn(claudeDir);
   let held: Promise<HeldSignIns> | undefined;
   const logs: string[] = [];
+  let conversationLoads = 0;
   const begin = () => {
     const started = startHelper({
       dataDir,
@@ -545,6 +546,10 @@ export async function joined(
       ...(options.dial ? { dial: options.dial } : {}),
       log: (line) => logs.push(line),
       ...(options.gitHelper ? { gitHelper: options.gitHelper } : {}),
+      conversations: async (start) => {
+        conversationLoads += 1;
+        return (await import("../../src/core/helper/conversations")).startConversations(start);
+      },
       ...(keychain ? { keychain } : {}),
       ...(options.standbyLock ? { standbyLock: options.standbyLock } : {}),
       signIns: (start) => {
@@ -725,6 +730,8 @@ export async function joined(
     },
     state: () => run.state(),
     stop: () => run.stop(),
+    /** How many times the computer loaded its conversations' code. */
+    conversationLoads: () => conversationLoads,
     /** The computer's Infinitary quits and starts again on the same folder. */
     restartComputer: async () => {
       await run.stop();

@@ -45,6 +45,7 @@ import { computerForgesDir, computerKnownHosts } from "./forges";
 import type { OwnAccounts } from "./ownAccounts";
 import { followPersonalPolicy, PersonalCopy } from "./personalCopy";
 import type { PlacedTasks } from "./placedTasks";
+import type { ProjectAccounts } from "./projectAccounts";
 import { SessionHost } from "./sessionHost";
 import { PLACED_TOOL_WAIT_MS } from "./toolWait";
 import { WorkingCopies, type WorkingCopiesOptions } from "./workingCopies";
@@ -239,8 +240,6 @@ function recordedWhenLoaded(
 
 export type Conversations = {
   host: SessionHost;
-  /** The account each project uses here, for a read before its first working copy. */
-  projects: Pick<WorkingCopies, "nameAccount" | "blockOf">;
   /** This computer's task browsers, where it has a browser engine (docs/task-browser.md, "On another computer"). */
   browsers?: ComputerBrowsers;
   close: () => Promise<void>;
@@ -299,6 +298,8 @@ export async function startConversations(options: {
    * starts so no git runs outside it; it reads each task's branch here.
    */
   gitRoute?: Promise<import("../forge/gitEndpoint/openGitRoute").GitRouteHandle>;
+  /** The work mode's record of the account each project uses. */
+  projectAccounts?: ProjectAccounts;
   /** What a project's host names as stopping this computer's own sign-in from it. */
   projectBlock?: WorkingCopiesOptions["projectBlock"];
   /**
@@ -359,6 +360,7 @@ export async function startConversations(options: {
         .accounts(host)
         .some((held) => held.user === account),
     knownHosts: () => computerKnownHosts(options.dataDir),
+    ...(options.projectAccounts ? { projectAccounts: options.projectAccounts } : {}),
     ...(options.projectBlock ? { projectBlock: options.projectBlock } : {}),
   });
   // Here a task owns the branch the home named for its working copy, and a
@@ -641,7 +643,6 @@ export async function startConversations(options: {
   ticker.register("resting-task-files", RESTING_PASS_MS, () => restingTaskFiles.sweep());
   return {
     host: held,
-    projects: copies,
     ...(browsers ? { browsers } : {}),
     close: async () => {
       droppingPersonal?.stop();

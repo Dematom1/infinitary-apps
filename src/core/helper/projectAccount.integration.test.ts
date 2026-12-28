@@ -107,6 +107,8 @@ it("names the organization that stops the project's own account, in its placemen
   stopped.add(WORK.token);
   const { world, clone, reads } = await twoAccounts();
   expect(await reads(WORK.user)).toEqual(BLOCKED);
+  // docs/helper.md, "Loaded only with work": it was asked, never given work.
+  expect(world.conversationLoads()).toBe(0);
   expect(await clone(WORK.user)).toMatchObject({ refused: "preparation-failed", block: ACME });
   // The first account opens the project, which frees nothing the project's own account waits for.
   expect(await reads(PERSONAL.user)).toEqual({ reads: "opens" });

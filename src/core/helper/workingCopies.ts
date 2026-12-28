@@ -73,6 +73,7 @@ import {
   type WorkspaceService,
   type WorkspaceServiceOptions,
 } from "../workspace/workspaceService";
+import { ProjectAccounts } from "./projectAccounts";
 
 /** A clone's folder name here, by the origin it was cloned from. */
 function cloneKey(origin: string): string {
@@ -157,6 +158,8 @@ export type WorkingCopiesOptions = Pick<WorkspaceServiceOptions, "pnpm" | "pool"
    * kind, so a refused clone there reads as that host's sign-in being needed.
    */
   knownHosts?: () => readonly KnownForgeHost[];
+  /** The work mode's record of the account each project uses; one of its own when absent. */
+  projectAccounts?: ProjectAccounts;
   /** What a project's host names as stopping this computer's own sign-in, by `account` where one is named, from it. */
   projectBlock?: (origin: string, account?: string) => Promise<ProjectBlock | undefined>;
   /** The free disk space where working copies go, in bytes; the disk's own reading unless named. */
@@ -217,11 +220,8 @@ export class WorkingCopies {
   private readonly gitCreated: WorkingCopiesOptions["gitCreated"];
   private readonly runtimeFact: NonNullable<WorkingCopiesOptions["runtimeFact"]>;
   private readonly signedInAs: (host: string, account: string) => boolean;
-  /**
-   * The account each origin's project uses, as the home last named it: a
-   * clone's requests are made before any task's note names it.
-   */
-  private readonly originAccounts = new Map<string, string | undefined>();
+  /** A clone's requests are made before any task's note names the project's account. */
+  private readonly projectAccounts: ProjectAccounts;
   private readonly knownHosts: () => readonly KnownForgeHost[];
   /** Tasks whose branch is left in a repository here with no folder, as last found (`findLeftovers`). */
   private readonly leftoverTasks = new Set<string>();
@@ -242,6 +242,7 @@ export class WorkingCopies {
     this.projectBlock = options.projectBlock;
     this.signedInAs = options.signedInAs ?? (() => true);
     this.knownHosts = options.knownHosts ?? (() => []);
+    this.projectAccounts = options.projectAccounts ?? new ProjectAccounts(this.knownHosts);
     this.worktreesDir = worktreesDirOf(dataDir);
     this.reposDir = join(dataDir, "repos");
     this.defaultWorkspaceDir = join(dataDir, "default-workspace");
@@ -318,8 +319,8 @@ export class WorkingCopies {
       // A task's fork and its project are on one host and use one account.
       if (note?.origin && forgeOf(note.origin).host === host.toLowerCase()) return of(note.account);
     }
-    for (const [origin, account] of this.originAccounts)
-      if (isRepository(origin, host, repository)) return of(account);
+    const named = this.projectAccounts.at(host, repository);
+    if (named) return named;
     const names = await readdir(this.branchesDir).catch(() => [] as string[]);
     for (const name of names) {
       const note = await this.branchNote(name.replace(/\.json$/, ""));
@@ -341,17 +342,8 @@ export class WorkingCopies {
     );
   }
 
-  /** Notes the account the home named for a project, however its address was written before. */
-  nameAccount(origin: string, account: string | undefined): void {
-    const { host, owner, name } = forgeOf(origin, this.knownHosts());
-    if (host && owner && name)
-      for (const named of [...this.originAccounts.keys()])
-        if (isRepository(named, host, `${owner}/${name}`)) this.originAccounts.delete(named);
-    this.originAccounts.set(origin, account);
-  }
-
   /** The organization that stops this computer's git from a project, asked with the account that git used. */
-  async blockOf(origin: string): Promise<ProjectBlock | undefined> {
+  private async blockOf(origin: string): Promise<ProjectBlock | undefined> {
     const { host, owner, name } = forgeOf(origin, this.knownHosts());
     if (!host || !owner || !name) return undefined;
     const project = await this.accountFor({ kind: "fetch" }, host, `${owner}/${name}`);
@@ -364,7 +356,7 @@ export class WorkingCopies {
    * no sign-in to waits for that sign-in here, never using another.
    */
   private requireAccount(project: { origin: string; account?: string }): void {
-    this.nameAccount(project.origin, project.account);
+    this.projectAccounts.name(project.origin, project.account);
     const where = forgeOf(project.origin, this.knownHosts());
     if (
       project.account &&
