@@ -3,7 +3,7 @@ import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
-import { seededHome } from "./freshHome";
+import { freshHome } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
 // INF-20929's approved plan, part wrapped-steps: "When a read still fails, the
@@ -44,7 +44,17 @@ test("a failed Wrapped read is asked once more by itself, then told with the hom
   /** How many of the next reads the home's record process refuses. */
   let refusals = Number.POSITIVE_INFINITY;
   let knowsReason = true;
-  const bridge = fakeBridge(await seededHome());
+  const home = freshHome();
+  const summary = home["inf:usage:summary"];
+  if (!summary) throw new Error("The home reads no usage summary");
+  const bridge = fakeBridge(home);
+  // Usage offers Wrapped from the first finished task, which a fresh home has none of.
+  bridge.answer("inf:usage:summary", async (query) => ({
+    ...(typeof summary === "function" ? await summary(query) : summary),
+    finishedEver: 7,
+  }));
+  // Opening Wrapped saves the day and its options.
+  bridge.answer("inf:settings:appearance:set", (appearance) => appearance);
   bridge.answer("inf:usage:wrapped", (query) => {
     if (refusals-- > 0) throw new Error(REFUSED);
     return numbers(query);
