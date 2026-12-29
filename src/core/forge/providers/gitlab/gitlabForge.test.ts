@@ -1232,9 +1232,9 @@ describe("GitLabForge", () => {
     });
   });
 
-  it("stops following child pipelines past the depth cap and reads the result as incomplete", async () => {
+  it("follows two levels of child pipelines, leaves a third unread and reads the result as incomplete", async () => {
     const head = request().sha;
-    const { forge } = forgeAnswering((_method, path) => {
+    const { forge, fetcher } = forgeAnswering((_method, path) => {
       if (path.endsWith("/merge_requests/4/pipelines"))
         return Response.json([
           { id: 10, project_id: 7, sha: head, ref: "fm/task-1", status: "success" },
@@ -1261,6 +1261,7 @@ describe("GitLabForge", () => {
       "trigger-10 › trigger-11",
       "trigger-10 › trigger-11 › trigger-12",
     ]);
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes("/pipelines/13/"))).toBe(false);
   });
 
   it("lists the project's running pipelines in one read", async () => {
