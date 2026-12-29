@@ -624,6 +624,7 @@ export class GitLabForge implements Forge {
     beforeSend: (() => void) | undefined,
   ): Promise<MergeAnswer> {
     let left = false;
+    // i18n-exempt: served in the merge answer beside GitLab's own words, stays English
     let why = `${this.place} did not confirm that !${iid} joined its merge train`;
     try {
       const answer = await send(() => {
