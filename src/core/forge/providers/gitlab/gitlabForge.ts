@@ -28,7 +28,7 @@ import {
 } from "../../forge";
 import { gitLabReleaseUpload, nextGitLabPagePath, parseGitLabApiRequest } from "./api";
 import { GitLabAttachments, gitlabStoryDestination } from "./attachments";
-import { GITLAB_READ_MAX_BYTES, GitLabClient, type GitLabOptions } from "./client";
+import { GITLAB_READ_MAX_BYTES, GitLabClient, type GitLabOptions, GitLabRefusal } from "./client";
 import { GitLabContributions } from "./contributions";
 import { GitLabProjects } from "./projects";
 import { gitlabDraftAsks, gitlabReview, gitlabRulesRequire } from "./reviews";
@@ -103,6 +103,8 @@ type MergeRequestJson = {
   /** Whether GitLab squashes it on merge, the project's squash setting taken into account. */
   squash_on_merge?: boolean;
   merge_error?: string | null;
+  /** GitLab still returns this name for auto-merge, including a request on a train. */
+  merge_when_pipeline_succeeds?: boolean;
   /** The people asked to review it. */
   reviewers?: { username?: string }[];
   author?: { username?: string; id?: number } | null;
@@ -533,26 +535,31 @@ export class GitLabForge implements Forge {
     const title = change.squashSubject ?? change.title ?? "";
     // An explicitly empty squash body must not fall back to the public description.
     const body = change.squashMessage ?? change.body?.trim() ?? "";
-    // `sha` is GitLab's guard: the merge is refused (409) if the merge
-    // request moved on after its checks were read.
-    let answer = (await this.client.request(
-      "PUT",
-      `${this.mergeRequestPath(iid)}/merge`,
-      // A batch merges without squash, so each change keeps its own commit; a
-      // merge commit, where the project writes one, takes the batch's title.
-      way === "squash"
-        ? {
-            sha: headSha,
-            squash: true,
-            squash_commit_message: body ? `${title}\n\n${body}` : title,
-          }
-        : {
-            sha: headSha,
-            squash: false,
-            merge_commit_message: body ? `${title}\n\n${body}` : title,
-          },
-      GITLAB_READ_MAX_BYTES,
-    )) as MergeRequestJson | null;
+    const message = body ? `${title}\n\n${body}` : title;
+    // Both attempts use GitLab's head guard (409 on a push). The merge train's
+    // separate POST cannot carry the approved commit message.
+    const send = async (extra: { auto_merge?: true } = {}) =>
+      (await this.client.request(
+        "PUT",
+        `${this.mergeRequestPath(iid)}/merge`,
+        {
+          sha: headSha,
+          squash: way === "squash",
+          ...(way === "squash"
+            ? { squash_commit_message: message }
+            : { merge_commit_message: message }),
+          ...extra,
+        },
+        GITLAB_READ_MAX_BYTES,
+      )) as MergeRequestJson | null;
+    let train = false;
+    let answer = await send().catch(async (caught: unknown) => {
+      if (!(caught instanceof GitLabRefusal) || caught.status !== 405) throw caught;
+      // A 405 alone can also mean the request is not mergeable.
+      if (!(await this.trainRequired().catch(() => false))) throw caught;
+      train = true;
+      return send({ auto_merge: true });
+    });
     const unbound =
       answer?.iid !== iid && (typeof answer?.iid === "number" || answer?.state === "merged");
     if (answer?.state !== "merged" || unbound) {
@@ -565,6 +572,8 @@ export class GitLabForge implements Forge {
           caught instanceof Error ? caught.message : String(caught),
         );
       });
+      if (train && heldByGitLab(after) && headOf(after, this.place) === headSha)
+        return { queued: true };
       // Locked is GitLab still merging: no verdict yet, so the caller reads it back.
       if (after.state === "locked") {
         const error = new ForgeError("transient", `${this.place} is still merging !${iid}`);
@@ -597,6 +606,22 @@ export class GitLabForge implements Forge {
       ...(from ? { from } : {}),
       ...(mergedHead ? { mergedHead } : {}),
     };
+  }
+
+  async inHostQueue(number: number): Promise<boolean> {
+    return heldByGitLab(await this.mergeRequest(number));
+  }
+
+  private async trainRequired(): Promise<boolean> {
+    const project = (await this.read(this.projectPath())) as {
+      merge_trains_enabled?: boolean;
+      merge_train_enforcement?: string;
+    } | null;
+    return (
+      project?.merge_trains_enabled === true &&
+      (project.merge_train_enforcement === "enforce_for_all_users" ||
+        project.merge_train_enforcement === "enforce_with_owner_override")
+    );
   }
 
   async markReady(change: ForgeChange, beforeSend: () => void): Promise<ForgeChange> {
@@ -1028,6 +1053,13 @@ function numbered(change: ForgeChange, place: string): number {
     throw new ForgeError("unsupported", `${change.branch} has no merge request on ${place}`);
   }
   return change.number;
+}
+
+function heldByGitLab(request: MergeRequestJson): boolean {
+  return (
+    request.state === "locked" ||
+    (request.state === "opened" && request.merge_when_pipeline_succeeds === true)
+  );
 }
 
 function headOf(request: MergeRequestJson, place: string): string {

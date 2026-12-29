@@ -16,7 +16,7 @@ This is the one home of what the seam is in the code.
 | `holdsCommit(sha)` | whether the Git database holds that exact full commit id (`git/commits`), since the commit reads `checks` uses resolve a longer id by its first 40 characters; a 404 counts only once the repository reads | whether `repository/commits` answers that exact full id, once the project reads | whether the commit read answers that exact full id, once the repository reads | absent | absent |
 | `branchesAt(sha)` | the branches whose head is that version (`branches-where-head`), where a pushed or dispatched run can still start | the branches `repository/commits/:sha/refs` says hold it whose own head it is; a full page is unknown | absent | absent | absent |
 | `pull(number)` | the pull request by its number, open or not, merged or not, with its readiness (`mergeable_state`: clean, conflict, behind, blocked by the branch's rules, computing, draft) and, when not clean, its review (GraphQL `reviewDecision`, `reviewRequests` and the latest reviews) | the merge request by its number, with its readiness from `detailed_merge_status` and, when not clean, its review (that status with the reviewers and approvals) | the pull request by its number, with its readiness from Bitbucket's mergeability checks and, when blocked, its review (the participants); on Data Center, the reviewers behind a veto | absent | absent |
-| `putIn(change, headSha, way)` | merge the way the project allows, read just before (`way`), only at the checked head, taken only when GitHub answers `merged` | merge with or without squash as the project allows, read just before (`way`), only at the checked head (`sha`), taken only when GitLab reads it merged | merge by a strategy the destination branch allows, read just before (`way`): a squash, a rebase merge or a merge commit, after reading the branch still at the checked head, since the merge takes no version; the answer names the version merged, and a branch with Bitbucket's merge queue answers queued | fast-forward the branch work goes into onto the checked head and send it up, never forced | not through the seam: the local land (`WorkspaceService.landTaskWork`) through the local-only posture |
+| `putIn(change, headSha, way)` | merge the way the project allows, read just before (`way`), only at the checked head, taken only when GitHub answers `merged` | merge with or without squash as the project allows, only at the checked head (`sha`); a required merge train can take it as queued, not merged | merge by a strategy the destination branch allows, read just before (`way`): a squash, a rebase merge or a merge commit, after reading the branch still at the checked head, since the merge takes no version; the answer names the version merged, and a branch with Bitbucket's merge queue answers queued | fast-forward the branch work goes into onto the checked head and send it up, never forced | not through the seam: the local land (`WorkspaceService.landTaskWork`) through the local-only posture |
 | `close(change)` | close without merging | close without merging | decline it | take the sent-up branch back | nothing to close |
 | `openChange` | open a pull request onto the branch work goes into, unless the call names another base | open a merge request onto that branch, unless the call names another base | open a pull request onto that branch, unless the call names another base | send the branch up | refused as `unsupported` |
 | `label(change)` / `url(change)` | `#N` and its page | `!N` and its page | `#N` and its page | the branch, no page | the branch, no page |
@@ -714,13 +714,21 @@ A GitLab project's direct-pr task delivers the way a GitHub one does: the crewma
   A read after GitLab answered a merge as still merging, or after its answer was lost, names the same two commits, and so does one that finds a merge already made.
 - **Its merge** (`putIn`) asks `PUT /merge_requests/<N>/merge` with `sha` (GitLab refuses 409 when the merge request moved on), `squash: true` and the squash commit message `<title>`, a blank line and the description.
   A saved story ("Saved change stories" below) supplies its author’s chosen subject and body instead of the request title and description.
-  A 200 is not a merge on its own: an answer that does not read merged is read back once; a merge request GitLab has locked while it merges is a transient answer the merge path reads back again, and anything else but merged is refused with GitLab's `merge_error`.
+  After a direct 405, `putIn` reads the project's [merge train settings](https://docs.gitlab.com/api/projects/).
+  Only `merge_trains_enabled: true` with `merge_train_enforcement` set to `enforce_for_all_users` or `enforce_with_owner_override` sends the same request once more with `auto_merge: true`.
+  This [merge call](https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request) keeps the checked head,
+  squash choice and commit words;
+  the separate merge train endpoint takes no commit message.
+  A 200 is not a merge on its own: an answer that does not read merged is read back once.
+  After the train request, a read of that head held by GitLab answers queued ("The host's merge queue").
+  Otherwise a lock is transient and anything else but merged is refused with GitLab's `merge_error`.
   A locked merge request reads open and computing, never closed.
   The merge's commit is the merge commit or squash commit GitLab names; a merge without squash under the project's fast-forward merge method writes neither, so GitLab names neither, and the merge's commit is the merge request's head, where the branch now stands.
   Such a merge also names where the branch stood before it (`MergeAnswer.from`, `fastForwardStart`): the start of the diff version GitLab merged (`diff_refs.start_sha`, the target branch's head when GitLab made that version), taken only when that version's head is the merged head; project files count every commit between the two (docs/project-files.md, "Which text runs").
   GitLab merges only the head its newest diff version names, and a fast-forward needs the branch to still be an ancestor of that head, so every commit in that range is the merged version's own; one of them pushed straight to the branch after GitLab made the version is in the range too.
   An answer with no such version leaves the start out, and only the head counts.
-  GitLab's 405, 409 and 422 are `refused`; the kept approval reads the merge request's own readiness for the cause, and the feed recognises 422 "Branch cannot be merged" as a conflict.
+  A 405 without confirmed enforcement, a refused train request, a 409 or a 422 stays refused.
+  The kept approval reads the merge request's own readiness for the cause, and the feed recognises 422 "Branch cannot be merged" as a conflict.
 - **A 401 is not always a sign-in.**
   GitLab answers 401 when a working key may not accept a merge request; the client then asks `GET /user` with the same key, and a key GitLab still answers for makes the refusal `permission`, while only a key it refuses there is `sign-in` and asks the health service to look again.
 - **Its words** name the host: "Merged !4 on GitLab.", "gitlab.example.com holds it for a required review or another rule on the main branch", "the app's GitLab sign-in is needed" - `forgePlace` and the forge's label, never GitHub by default.
@@ -1991,7 +1999,10 @@ A sign-in or a spent allowance on that read keeps its own kind, so the caller wa
 A 409 on the request that names no moved version says a merge of that pull request is already running, and is read the same way.
 A GitHub that does not know the call gets the direct merge instead (`putInDirect`): a 404 on the request, or a 400 that names the API version, either of which comes back before anything is sent on.
 A GitHub Enterprise Server without the asynchronous merge is such a GitHub; that fallback is held by scripted answers alone, since no such server was at hand to try it on.
-GitLab and a plain Git host merge as before; a GitLab merge train is not used.
+A plain Git host merges directly.
+GitLab merges directly where allowed and takes a required merge train through auto-merge ("GitLab merge requests").
+`GitLabForge.inHostQueue` reads the merge request: GitLab holds it while `opened` with `merge_when_pipeline_succeeds: true` or `locked` while merging.
+`tests/gitlabMergeReview.test.ts` follows the approved version through the HTTP stand-in to a merge or removal without another send.
 Bitbucket Cloud's merge queue takes the ordinary merge request itself, with its strategy and words: Bitbucket answers 202 and the pull request reads `queued` ("Bitbucket pull requests"), which is the same typed answer, read again by the pull request's `queued` flag.
 A merge of a Bitbucket pull request the queue took and no flag shows yet, such as a pending task with no place in the queue, is an outcome not known, never queued, and is not sent again.
 Bitbucket's queue is offered only on paid plans, so the stand-in journey holds it, not a live run.
@@ -2024,7 +2035,7 @@ With nothing left to change, the crewmate answers the removal with `check_change
 The captain's own click on a merge card of that pull request sends it too.
 A version the captain's approval still covers gets no second merge card ("No second card for an approved version", `docs/delivery-rigor.md`), which is why the answer exists.
 
-A merge queue merges every pull request its own way and writes the commit words from the project's own settings, and GitHub refuses a request to it that names either.
+GitHub's merge queue merges every pull request its own way and writes the commit words from the project's own settings, and GitHub refuses a request to it that names either.
 So the merge method and the checked title the app sends reach only a direct merge; the pull request's title is still checked before anything is sent.
 A batch is sent the same way.
 A queued batch keeps the version GitHub took (`OpenBatch.queued`), each pass reads the queue instead of sending, GitHub's merge gives every change its receipt, and a removal holds the batch with the reason `merge-way` and GitHub named in its words (`BATCH_WORDS.removed`), never sent again at that version ("A held batch").

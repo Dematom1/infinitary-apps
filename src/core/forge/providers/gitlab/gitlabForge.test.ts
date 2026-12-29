@@ -401,6 +401,114 @@ describe("GitLabForge", () => {
     });
   });
 
+  describe("required merge trains (#2354)", () => {
+    const change = {
+      number: 4,
+      url: null,
+      branch: "fm/task-1",
+      headSha: request().sha,
+      squashSubject: "fix: read the meter on time",
+      squashMessage: "Keep the reading on the hour.",
+    };
+    const path = `/api/v4${PROJECT}/merge_requests/${change.number}`;
+    const enforced = {
+      merge_trains_enabled: true,
+      merge_train_enforcement: "enforce_for_all_users",
+    };
+    const held = { merge_when_pipeline_succeeds: true };
+    const refusals = {
+      405: "Method Not Allowed",
+      409: "SHA does not match HEAD of source branch",
+      422: "Branch cannot be merged",
+    };
+
+    function train(
+      project: object,
+      after: Record<string, unknown>,
+      status: keyof typeof refusals = 405,
+    ) {
+      return forgeAnswering((method, url, init) => {
+        if (method === "GET" && url === `/api/v4${PROJECT}`) return Response.json(project);
+        if (method === "GET" && url === path) return Response.json(request(after));
+        if (method !== "PUT" || url !== `${path}/merge`) throw new Error(`${method} ${url}`);
+        if (JSON.parse(String(init?.body)).auto_merge) return Response.json(request(held));
+        return Response.json({ message: refusals[status] }, { status });
+      });
+    }
+
+    it("keeps the approved head, merge method and words when a direct merge gets 405", async () => {
+      for (const way of ["merge", "squash"] as const) {
+        const { forge, fetcher } = train(enforced, held);
+        expect(await forge.putIn(change, change.headSha, way)).toEqual({ queued: true });
+        const direct = {
+          sha: change.headSha,
+          squash: way === "squash",
+          [`${way}_commit_message`]: `${change.squashSubject}\n\n${change.squashMessage}`,
+        };
+        const writes = fetcher.mock.calls.filter(([, init]) => init?.method === "PUT");
+        expect(writes.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+          direct,
+          { ...direct, auto_merge: true },
+        ]);
+      }
+    });
+
+    it("retries only a 405 with an enabled, enforced train, not a conflict or a stale head", async () => {
+      for (const merge_trains_enabled of [true, false, undefined]) {
+        for (const [merge_train_enforcement, requiresTrain] of [
+          ["allow_bypass", false],
+          ["enforce_for_all_users", true],
+          ["enforce_with_owner_override", true],
+          [undefined, false],
+        ] as const) {
+          const project = { merge_trains_enabled, merge_train_enforcement };
+          for (const status of [405, 409, 422] as const) {
+            const { forge, fetcher } = train(project, held, status);
+            const result = forge.putIn(change, change.headSha, "squash");
+            if (status === 405 && merge_trains_enabled && requiresTrain) {
+              await expect(result).resolves.toEqual({ queued: true });
+            } else {
+              await expect(result).rejects.toMatchObject({
+                failure: "refused",
+                message: expect.stringContaining(refusals[status]),
+              });
+              expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(
+                1,
+              );
+            }
+          }
+        }
+      }
+    });
+
+    it("reads the queue as held only while merging or open with auto-merge set", async () => {
+      for (const merge_when_pipeline_succeeds of [true, false, undefined]) {
+        for (const [state, queued] of [
+          ["opened", merge_when_pipeline_succeeds === true],
+          ["locked", true],
+          ["merged", false],
+          ["closed", false],
+        ] as const) {
+          const { forge } = train(enforced, { state, merge_when_pipeline_succeeds });
+          expect(await forge.inHostQueue(change.number)).toBe(queued);
+        }
+      }
+    });
+
+    it("does not take a 200 for a handoff if the read-back lost auto-merge or names another head", async () => {
+      for (const after of [
+        { merge_when_pipeline_succeeds: false },
+        { ...held, sha: "b".repeat(40) },
+      ]) {
+        const { forge } = train(enforced, after);
+        await expect(forge.putIn(change, change.headSha, "squash")).rejects.toMatchObject({
+          failure: "refused",
+          message: expect.stringContaining("did not confirm"),
+        });
+      }
+    });
+  });
+
   // A fast-forward merge without squash writes no commit, so GitLab names
   // neither a merge nor a squash commit (as a public project that merges by
   // fast-forward reads): the branch went to the head, and the merged diff

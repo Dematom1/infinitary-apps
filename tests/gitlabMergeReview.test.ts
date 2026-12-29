@@ -81,35 +81,19 @@ describe("a same-project GitLab merge request, through the real GitLab forge and
   });
 });
 
-/**
- * INF-4557: GitLab counts a failed or cancelled job its project allows to
- * fail as passed with warnings, so its pipeline succeeds and GitLab merges.
- * The app's reading of that pipeline holds nothing either, says which job
- * was allowed to fail, and the merge goes through.
- */
-describe("a GitLab job its project allows to fail (INF-4557)", () => {
+describe("merging a checked GitLab request", () => {
   let gitlab: GitLabStub | undefined;
   afterEach(async () => {
     await gitlab?.close();
     gitlab = undefined;
   });
 
-  it("reads passed, names the job as allowed to fail, and merges", async () => {
+  async function openRequest(gitlab: GitLabStub) {
     const branch = "fm/task-ab12cd34";
-    gitlab = await startGitLabStub("gitlab.com");
     gitlab.headOf((name) => {
       if (name !== branch) throw new Error(`no branch ${name}`);
       return HEAD;
     });
-    gitlab.setPipelines([
-      {
-        status: "success",
-        jobs: [
-          { name: "test", status: "success" },
-          { name: "lint", status: "failed", allow_failure: true },
-        ],
-      },
-    ]);
     const split = GITLAB_STUB_PROJECT.lastIndexOf("/");
     const forge = new GitLabForge(
       {
@@ -129,8 +113,54 @@ describe("a GitLab job its project allows to fail (INF-4557)", () => {
     const task = tasks.get("ab12cd34");
     if (!task?.repoId) throw new Error("the task was not seeded");
     repos.configure(task.repoId, { origin: `https://gitlab.com/${GITLAB_STUB_PROJECT}.git` });
-    await forge.openChange({ branch, title: "fix: the meter reads on time", body: "Why" });
+    const change = await forge.openChange({
+      branch,
+      title: "fix: the meter reads on time",
+      body: "Why",
+    });
+    return { service, tasks, task, change };
+  }
 
+  it.each(["merged", "removed"] as const)(
+    "#2354: an approved request waits on a required merge train until %s, without resending",
+    async (outcome) => {
+      gitlab = await startGitLabStub("gitlab.com");
+      gitlab.requireMergeTrain();
+      const { service, task, change } = await openRequest(gitlab);
+      await service.checkTool.checkForCrew(task.id);
+      const approval = {
+        head: HEAD,
+        prNumber: change.number,
+        unattended: true,
+        beforeDispatch: () => undefined,
+      };
+      const sent = await service.merges.merge(task.id, approval);
+      expect(sent).toMatchObject({ ok: false, stop: "host-queue", queued: { head: HEAD } });
+      if (!sent.queued) throw new Error(sent.text);
+      const waiting = { ...approval, handed: () => ({ answered: false, removed: false }) };
+      expect(await service.merges.merge(task.id, waiting)).toMatchObject({ stop: "host-queue" });
+      gitlab.finishTrain(sent.queued.number, outcome);
+      expect(await service.merges.merge(task.id, waiting)).toMatchObject(
+        outcome === "merged"
+          ? { ok: true, receipt: { head: HEAD } }
+          : { ok: false, stop: "host-removed" },
+      );
+      expect(gitlab.requests().filter((call) => call.endsWith("/merge"))).toHaveLength(2);
+    },
+  );
+
+  it("INF-4557: reads passed, names the job as allowed to fail, and merges", async () => {
+    gitlab = await startGitLabStub("gitlab.com");
+    gitlab.setPipelines([
+      {
+        status: "success",
+        jobs: [
+          { name: "test", status: "success" },
+          { name: "lint", status: "failed", allow_failure: true },
+        ],
+      },
+    ]);
+    const { service, tasks, task } = await openRequest(gitlab);
     const said = await service.checkTool.checkForCrew(task.id);
     expect(said).toContain("- lint: completed / failed, allowed to fail, so it holds nothing");
     const delivery = tasks.get(task.id)?.delivery;

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "gitlab-required-merge-trains",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Approved changes can join a required GitLab merge train",
+      "body": "When GitLab requires a merge train, Infinitary now sends the approved version to the train instead of repeatedly asking GitLab to merge it directly.",
+      "noPicture": "The fix changes how Infinitary sends the merge to GitLab and uses the existing merge queue status.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

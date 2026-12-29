@@ -23,8 +23,9 @@ import { join } from "node:path";
  *   opened with; its head is that branch's own commit now;
  * - a merge is GitLab's: refused 409 when `sha` is not the head, 422 when
  *   the head conflicts with newer work (`conflicts`), 405 when the merge
- *   request is not open; an accepted one records the squash it was asked
- *   for and the merge request reads merged;
+ *   request is not open or a required train needs `auto_merge`. The train
+ *   holds the approved request open until it merges or removes it; a direct
+ *   merge records the squash it was asked for and reads merged at once;
  * - pipelines run for the merge request's current head unless one names an
  *   earlier head: a branch pipeline on the branch, a merge request pipeline
  *   on `refs/merge-requests/<iid>/head`, and a merged-results pipeline on
@@ -148,6 +149,7 @@ type StubMergeRequest = {
   title: string;
   description: string;
   state: "opened" | "closed" | "merged";
+  onTrain?: GitLabStubMerge;
   mergedHead?: string;
   /** The commit its merge wrote on the default branch, where the test's repository made one. */
   mergedCommit?: string;
@@ -233,6 +235,14 @@ export async function startGitLabStub(host: string) {
   let conflicted: (head: string) => boolean = () => false;
   let onMergeRequest: () => void = () => {};
   let onMerged: (merge: GitLabStubMerge) => string | undefined = () => undefined;
+  let trainRequired = false;
+  const land = (request: StubMergeRequest, merge: GitLabStubMerge) => {
+    merges.push(merge);
+    request.state = "merged";
+    request.mergedHead = merge.sha;
+    const written = onMerged(merge);
+    if (written) Object.assign(request, { mergedCommit: written, squashed: merge.squash });
+  };
   let onBranchDelete: (branch: string) => void = () => {};
   const deletedBranches: string[] = [];
   /** The project's squash setting, as its settings page saves it. */
@@ -306,6 +316,7 @@ export async function startGitLabStub(host: string) {
       description: request.description,
       web_url: `https://${host}/${GITLAB_STUB_PROJECT}/-/merge_requests/${request.iid}`,
       state: request.state,
+      merge_when_pipeline_succeeds: !!request.onTrain,
       sha: head ?? null,
       draft: request.draft === true,
       has_conflicts: conflict,
@@ -587,6 +598,8 @@ export async function startGitLabStub(host: string) {
           ...project,
           enforce_auth_checks_on_uploads: mediaProtected,
           squash_option: squashOption,
+          merge_trains_enabled: trainRequired,
+          merge_train_enforcement: trainRequired ? "enforce_for_all_users" : "allow_bypass",
         });
         return;
       }
@@ -785,11 +798,16 @@ export async function startGitLabStub(host: string) {
           squash,
           message: String((squash ? body.squash_commit_message : body.merge_commit_message) ?? ""),
         };
-        merges.push(merge);
-        request.state = "merged";
-        request.mergedHead = head;
-        const written = onMerged(merge);
-        if (written) Object.assign(request, { mergedCommit: written, squashed: squash });
+        if (trainRequired) {
+          if (body.auto_merge !== true) {
+            send(405, {
+              message:
+                "This project requires merge requests to go through the merge train. Set auto_merge to true to add this merge request to the train.",
+            });
+            return;
+          }
+          request.onTrain = merge;
+        } else land(request, merge);
         send(200, requestJson(request));
         return;
       }
@@ -945,6 +963,16 @@ export async function startGitLabStub(host: string) {
         state: request.state,
         draft: request.draft === true,
       })),
+    requireMergeTrain: () => {
+      trainRequired = true;
+    },
+    finishTrain: (iid: number, outcome: "merged" | "removed") => {
+      const request = mergeRequests.get(iid);
+      if (!request?.onTrain) throw new Error(`GitLab's train does not hold !${iid}`);
+      const merge = request.onTrain;
+      delete request.onTrain;
+      if (outcome === "merged") land(request, merge);
+    },
     /** The project's squash setting: "Do not allow", "Require", or allowed and on or off by default. */
     setSquashOption: (option: "never" | "always" | "default_on" | "default_off") => {
       squashOption = option;

@@ -146,7 +146,7 @@ export class GitLabClient {
         if (failure === "sign-in") this.options.onSignInRejected?.();
         throw new ForgeError(failure, what);
       }
-      throw new ForgeError(failureOf(response.status), what);
+      throw new GitLabRefusal(response.status, what);
     }
     const text = await this.bounded(response, maxBytes);
     if (!text) return { body: null, total };
@@ -547,6 +547,17 @@ export class GitLabClient {
     } finally {
       reader.releaseLock();
     }
+  }
+}
+
+/** The merge path must distinguish a 405 from a stale head (409) or conflict (422). */
+export class GitLabRefusal extends ForgeError {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(failureOf(status), message);
+    this.name = "GitLabRefusal";
   }
 }
 
