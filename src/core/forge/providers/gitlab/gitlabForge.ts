@@ -59,8 +59,8 @@ import { GitLabWorkflows, MERGE_REQUEST_REF } from "./workflows";
  *   never do, however many are listed;
  * - each counted pipeline is one check, and each of its jobs another, its
  *   trigger jobs included, with the jobs of the child pipelines they start
- *   (labelled `trigger › job`, three levels deep; deeper ones, and a child in
- *   a project the account cannot read, mark the reading incomplete): a
+ *   (labelled `trigger › job`, two levels of child pipelines deep, in the same
+ *   project only; deeper ones mark the reading incomplete): a
  *   running, created or scheduled one is pending; a manual job a person
  *   must start, and a pipeline it blocks, is held as waiting to be started
  *   (`manual`), never a pass, as GitLab refuses to merge a blocked pipeline
@@ -152,8 +152,8 @@ type PipelineJob = JobJson & { label: string; run: number };
 const GITLAB_DEFAULT_PER_PAGE = 20;
 /** The most job pages one pipeline's reading follows (100 per page). */
 const MAX_JOB_PAGES = 5;
-/** How many child pipelines deep one reading follows trigger jobs. */
-const MAX_CHILD_PIPELINE_DEPTH = 3;
+/** How many levels of child pipelines one reading follows (GitLab nests no deeper). */
+const MAX_CHILD_PIPELINE_LEVELS = 2;
 /** The most merged-result commits one reading opens to find the head among their parents. */
 const MAX_MERGE_COMMIT_READS = 6;
 
@@ -975,6 +975,17 @@ export class GitLabForge implements Forge {
     return { counted: counted.sort((a, b) => a.id - b.id), unopened };
   }
 
+  /** Whether a child pipeline belongs to this project, whose id a pipeline list may leave out. */
+  private async inProject(
+    child: { project_id?: number },
+    rootProjectId: number | undefined,
+  ): Promise<boolean> {
+    if (child.project_id === undefined) return true;
+    const own =
+      rootProjectId ?? ((await this.read(this.projectPath())) as { id?: number } | null)?.id;
+    return child.project_id === own;
+  }
+
   private pipelineProject(pipeline: { project_id?: number }): string {
     return pipeline.project_id === undefined
       ? this.projectPath()
@@ -1016,7 +1027,10 @@ export class GitLabForge implements Forge {
         ref: pipeline.ref,
       },
     ];
-    const read = await this.pipelineJobs(pipeline, 0);
+    const read = await this.pipelineJobs(pipeline, pipeline.project_id, 0, "", {
+      allowFailure: false,
+      passed: false,
+    });
     for (const { run, ...job } of read.jobs) {
       const check = {
         ...jobCheck(job),
@@ -1039,13 +1053,20 @@ export class GitLabForge implements Forge {
    * otherwise leave the pipeline reading as passing. A child's jobs are
    * labelled by the trigger job that started them and carry their own
    * pipeline's id as `run`, the pipeline a job's log is read from. A child in
-   * a project the account cannot read leaves its trigger's own check and
-   * marks the reading incomplete.
+   * another project keeps only its trigger's own check: with
+   * `trigger:strategy` that carries the child's result, and without it GitLab
+   * does not count that pipeline. A child's jobs follow the trigger they sit
+   * under: a trigger allowed to fail makes its child's failures allowed (at
+   * every level), and under a trigger that already passed GitLab no longer
+   * waits on a manual job, so it reads skipped. Any other failed child job
+   * stays red.
    */
   private async pipelineJobs(
     pipeline: { id: number; project_id?: number },
-    depth: number,
-    prefix = "",
+    rootProjectId: number | undefined,
+    levels: number,
+    prefix: string,
+    under: { allowFailure: boolean; passed: boolean },
   ): Promise<{ jobs: PipelineJob[]; complete: boolean }> {
     const project = this.pipelineProject(pipeline);
     const jobs: PipelineJob[] = [];
@@ -1056,27 +1077,31 @@ export class GitLabForge implements Forge {
       );
       if (!Array.isArray(listed)) throw unreadable(this.place, `pipeline #${pipeline.id}'s jobs`);
       for (const job of listed as JobJson[])
-        jobs.push({ ...job, label: `${prefix}${job.name}`, run: pipeline.id });
+        jobs.push({ ...underTrigger(job, under), label: `${prefix}${job.name}`, run: pipeline.id });
       complete = listed.length < 100;
     }
     for (let page = 1; page <= MAX_JOB_PAGES; page++) {
       const listed = await this.read(
         `${project}/pipelines/${pipeline.id}/bridges?per_page=100&page=${page}`,
       );
-      // i18n-exempt: only the app's log reads it, since a failed read of triggers answers pending
+      // i18n-exempt: only the app's log reads it, since a failed read of triggers fails the reading
       if (!Array.isArray(listed))
         throw unreadable(this.place, `pipeline #${pipeline.id}'s triggers`);
       for (const bridge of listed as BridgeJson[]) {
         const label = `${prefix}${bridge.name}`;
-        jobs.push({ ...bridge, label, run: pipeline.id });
+        const own = underTrigger(bridge, under);
+        jobs.push({ ...own, label, run: pipeline.id });
         const child = bridge.downstream_pipeline;
-        if (!child) continue;
-        if (depth + 1 >= MAX_CHILD_PIPELINE_DEPTH) {
+        if (!child || !(await this.inProject(child, rootProjectId))) continue;
+        if (levels >= MAX_CHILD_PIPELINE_LEVELS) {
           complete = false;
           continue;
         }
         try {
-          const below = await this.pipelineJobs(child, depth + 1, `${label} › `);
+          const below = await this.pipelineJobs(child, rootProjectId, levels + 1, `${label} › `, {
+            allowFailure: own.allow_failure === true,
+            passed: under.passed || bridge.status === "success",
+          });
           jobs.push(...below.jobs);
           complete &&= below.complete;
         } catch (caught) {
@@ -1251,6 +1276,15 @@ function jobCheck(job: JobJson): ForgeCheck {
     status: job.status,
     ...(typeof job.allow_failure === "boolean" ? { allowFailure: job.allow_failure } : {}),
   };
+}
+
+/** A job as the trigger above it leaves it: see `GitLabForge.pipelineJobs`. */
+function underTrigger<T extends JobJson>(
+  job: T,
+  under: { allowFailure: boolean; passed: boolean },
+): T {
+  const optional = under.allowFailure || (under.passed && job.status === "manual");
+  return optional ? { ...job, allow_failure: true } : job;
 }
 
 /** GitLab statuses that are a rule holding the merge, not a conflict or a computation. */

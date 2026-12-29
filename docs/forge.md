@@ -923,10 +923,13 @@ A GitLab project's direct-pr task delivers the way a GitHub one does: the crewma
     its trigger jobs included,
     and the jobs of the child pipelines they start,
     labelled `trigger › job` and carrying their own pipeline as the run,
-    three levels deep;
-    a deeper child,
-    or one in a project the account cannot read,
-    marks the reading incomplete,
+    two levels of child pipelines deep and in the same project only;
+    a deeper child marks the reading incomplete;
+    a child in another project keeps only its trigger's own check,
+    which carries that pipeline's result under `trigger:strategy`;
+    a trigger allowed to fail makes its child's failed and cancelled jobs allowed to fail at every level,
+    and under a trigger that already passed a manual child job reads `skipped`;
+    any other failed child job stays red under a passed trigger, as a child pipeline counts beside its parent;
     and pagination limits mark the reading incomplete rather than inventing a pending check;
   - a running, created, pending, scheduled or waiting job or pipeline is `pending`; a failed one is `failure`, a cancelled one `cancelled`, a skipped one `skipped`;
   - a manual job a person must start, and a pipeline GitLab marks `manual`, carries `manual`: it waits to be started, and holds the change as GitLab refuses to merge a blocked pipeline when pipelines must succeed, with nothing running for a wake (INF-4552);

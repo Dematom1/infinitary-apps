@@ -837,6 +837,17 @@ export async function startGitLabStub(host: string) {
         send(200, paged(jobsOf(pipeline)));
         return;
       }
+      const bridges = /^\/pipelines\/(\d+)\/bridges$/.exec(rest);
+      if (method === "GET" && bridges) {
+        // The stub's pipelines start no triggers.
+        const pipeline = listedPipelines().find((listed) => listed.id === Number(bridges[1]));
+        if (!pipeline) {
+          send(404, { message: "404 Not found" });
+          return;
+        }
+        send(200, []);
+        return;
+      }
       const onePipeline = /^\/pipelines\/(\d+)$/.exec(rest);
       if (method === "GET" && onePipeline) {
         const pipeline = listedPipelines().find((listed) => listed.id === Number(onePipeline[1]));
