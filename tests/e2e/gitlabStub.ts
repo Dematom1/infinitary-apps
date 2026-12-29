@@ -148,7 +148,7 @@ type StubMergeRequest = {
   branch: string;
   title: string;
   description: string;
-  state: "opened" | "closed" | "merged";
+  state: "opened" | "locked" | "closed" | "merged";
   onTrain?: GitLabStubMerge;
   mergedHead?: string;
   /** The commit its merge wrote on the default branch, where the test's repository made one. */
@@ -965,6 +965,12 @@ export async function startGitLabStub(host: string) {
       })),
     requireMergeTrain: () => {
       trainRequired = true;
+    },
+    /** The train is merging it: GitLab holds it locked, out of the open list. */
+    lockTrain: (iid: number) => {
+      const request = mergeRequests.get(iid);
+      if (!request?.onTrain) throw new Error(`GitLab's train does not hold !${iid}`);
+      request.state = "locked";
     },
     finishTrain: (iid: number, outcome: "merged" | "removed") => {
       const request = mergeRequests.get(iid);

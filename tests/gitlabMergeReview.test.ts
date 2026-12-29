@@ -149,6 +149,43 @@ describe("merging a checked GitLab request", () => {
     },
   );
 
+  // Intent: INA-7's review of #2354: a request GitLab is merging is neither closed nor sent again.
+  it("#2354: waits on a request its train holds locked", async () => {
+    gitlab = await startGitLabStub("gitlab.com");
+    gitlab.requireMergeTrain();
+    const { service, task, change } = await openRequest(gitlab);
+    await service.checkTool.checkForCrew(task.id);
+    const approval = {
+      head: HEAD,
+      prNumber: change.number,
+      unattended: true,
+      beforeDispatch: () => undefined,
+    };
+    const sent = await service.merges.merge(task.id, approval);
+    if (!sent.queued) throw new Error(sent.text);
+    gitlab.lockTrain(sent.queued.number);
+    const waiting = { ...approval, handed: () => ({ answered: false, removed: false }) };
+    expect(await service.merges.merge(task.id, waiting)).toMatchObject({ stop: "host-queue" });
+    expect(gitlab.requests().filter((call) => call.endsWith("/merge"))).toHaveLength(2);
+  });
+
+  // Intent: docs/delivery-rigor.md, the last look runs right before each merge request leaves.
+  it("#2354: sends nothing to the train once the approval ends after the direct refusal", async () => {
+    gitlab = await startGitLabStub("gitlab.com");
+    gitlab.requireMergeTrain();
+    const { service, task, change } = await openRequest(gitlab);
+    await service.checkTool.checkForCrew(task.id);
+    let looks = 0;
+    const answer = await service.merges.merge(task.id, {
+      head: HEAD,
+      prNumber: change.number,
+      unattended: true,
+      beforeDispatch: () => (++looks > 1 ? "its approval ended" : undefined),
+    });
+    expect(answer).toMatchObject({ ok: false, text: expect.stringContaining("approval ended") });
+    expect(gitlab.requests().filter((call) => call.endsWith("/merge"))).toHaveLength(1);
+  });
+
   it("INF-4557: reads passed, names the job as allowed to fail, and merges", async () => {
     gitlab = await startGitLabStub("gitlab.com");
     gitlab.setPipelines([

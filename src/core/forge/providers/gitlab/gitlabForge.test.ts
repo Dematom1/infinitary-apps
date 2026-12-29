@@ -28,10 +28,13 @@ const request = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-function forgeAnswering(answer: (method: string, path: string, init?: RequestInit) => Response) {
-  const fetcher = vi.fn<typeof fetch>(async (input, init) =>
-    answer(init?.method ?? "GET", new URL(String(input)).pathname, init),
-  );
+function forgeAnswering(
+  answer: (method: string, path: string, init?: RequestInit, query?: URLSearchParams) => Response,
+) {
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    const url = new URL(String(input));
+    return answer(init?.method ?? "GET", url.pathname, init, url.searchParams);
+  });
   const rejected = vi.fn();
   const forge = new GitLabForge(
     { kind: "gitlab", host: HOST, owner: "group/subgroup", name: "app", dir: "/r" },
@@ -495,17 +498,72 @@ describe("GitLabForge", () => {
       }
     });
 
-    it("does not take a 200 for a handoff if the read-back lost auto-merge or names another head", async () => {
+    // Intent: INA-7's review of #2354: a train send that may have landed is never sent again.
+    it("reads a 200 as unconfirmed, not queued, if the read-back lost auto-merge or names another head", async () => {
       for (const after of [
         { merge_when_pipeline_succeeds: false },
         { ...held, sha: "b".repeat(40) },
       ]) {
         const { forge } = train(enforced, after);
-        await expect(forge.putIn(change, change.headSha, "squash")).rejects.toMatchObject({
-          failure: "refused",
-          message: expect.stringContaining("did not confirm"),
+        const answer = await forge.putIn(change, change.headSha, "squash");
+        expect(answer).toEqual({
+          unconfirmed: { message: expect.stringContaining("did not confirm") },
         });
       }
+    });
+
+    // Intent: INA-7's review of #2354: a train send that may have landed is never sent again.
+    it("reads a lost reply or a failed confirmation as unconfirmed unless GitLab holds it", async () => {
+      const lost = () => {
+        throw new TypeError("socket hang up");
+      };
+      const unavailable = () => Response.json({ message: "Unavailable" }, { status: 503 });
+      for (const [reply, readBack, expected] of [
+        [lost, { merge_when_pipeline_succeeds: false }, "unconfirmed"],
+        [unavailable, { merge_when_pipeline_succeeds: false }, "unconfirmed"],
+        [() => Response.json(request(held)), unavailable, "unconfirmed"],
+        [lost, held, "queued"],
+      ] as const) {
+        const { forge } = forgeAnswering((method, url, init) => {
+          if (method === "GET" && url === `/api/v4${PROJECT}`) return Response.json(enforced);
+          if (method === "GET" && url === path)
+            return typeof readBack === "function" ? readBack() : Response.json(request(readBack));
+          if (method !== "PUT" || url !== `${path}/merge`) throw new Error(`${method} ${url}`);
+          if (JSON.parse(String(init?.body)).auto_merge) return reply();
+          return Response.json({ message: refusals[405] }, { status: 405 });
+        });
+        const answer = await forge.putIn(change, change.headSha, "squash");
+        expect(Object.keys(answer)).toEqual([expected]);
+      }
+    });
+
+    // Intent: INA-7's review of #2354 and docs/forge.md, "Failures are typed".
+    it("keeps the kind of a failed settings read and sends no train request", async () => {
+      for (const [status, failure] of [
+        [503, "transient"],
+        [403, "permission"],
+      ] as const) {
+        const { forge, fetcher } = forgeAnswering((method) =>
+          method === "PUT"
+            ? Response.json({ message: refusals[405] }, { status: 405 })
+            : Response.json({ message: "no" }, { status }),
+        );
+        await expect(forge.putIn(change, change.headSha, "squash")).rejects.toMatchObject({
+          failure,
+        });
+        expect(fetcher.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
+      }
+    });
+
+    // Intent: INA-7's review of #2354 and docs/forge.md: a locked request reads open.
+    it("finds the named request while GitLab has it locked, and no other's", async () => {
+      const locked = request({ state: "locked" });
+      const { forge } = forgeAnswering((_method, _url, _init, query) =>
+        Response.json(query?.get("state") === "locked" ? [locked] : []),
+      );
+      expect(await forge.changeFor(change.branch, { number: 4 })).toMatchObject({ number: 4 });
+      expect(await forge.changeFor(change.branch, { number: 9 })).toBeNull();
+      expect(await forge.changeFor("fm/another", { number: 4 })).toBeNull();
     });
   });
 

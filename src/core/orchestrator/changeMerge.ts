@@ -162,7 +162,8 @@ export class MergeWithdrawn extends ForgeError {
  * (`held`, `check`, then `onSent`), at the moment the request leaves: on a
  * host whose merge names no version they run inside the merge as the request
  * leaves, after every read before it, and the hook is returned for
- * `Forge.putIn`; elsewhere they run now. Newer guidance (`held`) or a check
+ * `Forge.putIn`; elsewhere they run now, and a host that may send a second
+ * request (`mergeSendsAgain`) gets the hook to run them again. Newer guidance (`held`) or a check
  * that answers why stops the merge (`MergeWithdrawn`), and so does a merge
  * of the pull request sent earlier whose outcome is unread (`unresolved`). On a
  * host whose merge names no version only a kept approval's merge (`guard`) is
@@ -190,7 +191,7 @@ export function atDispatch(
   };
   if (forge.mergeNamesNoVersion) return run;
   run();
-  return undefined;
+  return forge.mergeSendsAgain ? run : undefined;
 }
 
 export const BATCH_MERGE_WORDS = {

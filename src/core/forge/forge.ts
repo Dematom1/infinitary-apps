@@ -581,6 +581,8 @@ export interface Forge {
    * never came is never sent again: only a read says how it ended.
    */
   readonly mergeNamesNoVersion?: true;
+  /** `putIn` may follow a refused merge request with another one (GitLab's required merge train). */
+  readonly mergeSendsAgain?: true;
   /**
    * Whether the host refused the read of a merge it took and had not
    * confirmed (`MergeAnswer.unconfirmed.mergeTask`); false while it runs or
@@ -730,8 +732,10 @@ export interface Forge {
     /**
      * On a host whose merge names no version (`mergeNamesNoVersion`), runs
      * once as the merge request leaves, after every read before it; a throw
-     * stops the request with nothing sent. Other hosts never run it, so
-     * their caller runs its check before the call.
+     * stops the request with nothing sent. On a host that may send a second
+     * request for one merge (`mergeSendsAgain`), runs as that second one
+     * leaves. Other hosts never run it, so their caller runs its check
+     * before the call.
      */
     beforeSend?: () => void,
   ): Promise<MergeAnswer | undefined>;

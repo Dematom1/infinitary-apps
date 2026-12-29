@@ -171,6 +171,8 @@ function standInHost(ways: MergeWays) {
     queueReads: 0,
     /** The host's merge names no version, as Bitbucket's does (`Forge.mergeNamesNoVersion`). */
     noVersion: false,
+    /** Set for a host that sends one merge twice, as a required GitLab train does: runs between the two. */
+    beforeResend: undefined as (() => void) | undefined,
     /**
      * The next merge request leaves and its outcome is not known, as when
      * Bitbucket answers 202 or the answer is lost: nothing merges until the
@@ -288,6 +290,9 @@ function standInHost(ways: MergeWays) {
     host: "github.com",
     place: "GitHub",
     hasChecks: true,
+    get mergeSendsAgain() {
+      return host.beforeResend ? (true as const) : undefined;
+    },
     get mergeNamesNoVersion() {
       return host.noVersion ? (true as const) : undefined;
     },
@@ -376,8 +381,18 @@ function standInHost(ways: MergeWays) {
         ? { complete: false, problem: host.checksProblem, items }
         : { complete: true, items };
     },
-    putIn: async (change: ForgeChange, headSha: string, way?: MergeWay) => {
+    putIn: async (
+      change: ForgeChange,
+      headSha: string,
+      way?: MergeWay,
+      beforeSend?: () => void,
+    ) => {
       const number = change.number as number;
+      if (host.beforeResend) {
+        host.merges.push({ number, head: headSha });
+        host.beforeResend();
+        beforeSend?.();
+      }
       host.merges.push({
         number,
         head: headSha,
@@ -1001,6 +1016,10 @@ export function setup(
       approvals.set(change.taskId, change.head);
       approvedOrigins.set(change.taskId, repos.get(REPO)?.origin ?? null);
       return app.batches.enqueue(REPO, change);
+    },
+    /** The captain's approval of a change ends. */
+    unapprove(change: BatchChange) {
+      approvals.delete(change.taskId);
     },
     /** A crewmate confirms its change's story on its own branch, as `open_change` does: kept, then told to the batch. */
     confirm(change: BatchChange, sameFiles?: (first: string, second: string) => boolean) {

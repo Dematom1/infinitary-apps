@@ -365,6 +365,22 @@ describe("forming a batch", () => {
 // The independent review's finding on this change, a bug being fixed, with the captain's
 // answer to it: a batch opens even when a change's story could not be written, Activity
 // names the missing story once, and the description is written again until it is there.
+// Intent: docs/forge.md, a batch drops a member whose approval no longer stands before it merges.
+describe("a batch merge the host sends twice", () => {
+  it("sends nothing the second time once a member's approval ended in between", async () => {
+    const home = setup();
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    home.host.beforeResend = () => home.unapprove(EXPORT);
+    await home.pass();
+    expect(home.host.merges).toHaveLength(1);
+    expect(home.record().open?.hold).toBeUndefined();
+  });
+});
+
 describe("a story that could not be added", () => {
   it("opens the batch anyway, names the missing story once, and adds it as soon as it can be", async () => {
     const home = setup();

@@ -299,6 +299,18 @@ export class BatchMerges {
     if (waits) record = this.host.save(repo.id, { ...record, open });
     const only = open.members.length === 1 ? (open.members[0] as BatchMember) : undefined;
     if (!this.host.atBatchAddress(repo, open)) return record;
+    // A host that sends twice reads the last look again between the two.
+    let withdrawn = false;
+    const lastLook = () => {
+      const stands = open.members.every(
+        (member) =>
+          this.host.options.approved(member.taskId, member.head, repo) === true &&
+          this.host.options.guidanceHolds?.(member.taskId, member.head, repo) !== true,
+      );
+      if (stands) return;
+      withdrawn = true;
+      throw new ForgeError("refused", "a member's approval no longer stands", true);
+    };
     const result = await sendMerge(
       forge,
       {
@@ -312,7 +324,15 @@ export class BatchMerges {
       },
       open.head,
       way,
+      {
+        prepare: (sent) => {
+          sent();
+          return forge.mergeSendsAgain ? lastLook : undefined;
+        },
+      },
     );
+    // Nothing went in: the next pass reads the approvals and the words again.
+    if (withdrawn) return record;
     if (result.kind === "queued") {
       // The branch's own merge queue took it: the host merges or removes it, and the passes read which.
       const { hold: _hold, ...waiting } = open;

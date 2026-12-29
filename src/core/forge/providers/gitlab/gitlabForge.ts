@@ -23,6 +23,7 @@ import {
   type MergeAnswer,
   SEND_DRAFT_OPERATION,
   type TeamQueueLeftovers,
+  unconfirmedMerge,
   type WhichChange,
   whichOf,
 } from "../../forge";
@@ -187,6 +188,7 @@ export class GitLabForge implements Forge {
   /** "GitLab", or a self-hosted server's own address. */
   readonly place: string;
   readonly hasChecks = true;
+  readonly mergeSendsAgain = true;
   readonly nestedNamespace = true;
   /** Pipelines, job logs and artifacts archives, by pipeline and job ids. */
   readonly workflows: GitLabWorkflows;
@@ -368,25 +370,33 @@ export class GitLabForge implements Forge {
 
   async changeFor(branch: string, which?: WhichChange): Promise<ForgeChange | null> {
     const onto = which && "base" in which ? `&target_branch=${encodeURIComponent(which.base)}` : "";
-    const listed = (await this.read(
-      `${this.projectPath()}/merge_requests?state=opened&source_branch=${encodeURIComponent(branch)}${onto}&per_page=20`,
-    )) as MergeRequestJson[];
-    if (!Array.isArray(listed)) throw unreadable(this.place, "its merge requests");
-    // Source identity disambiguates a fork from an upstream branch with the same name.
-    const own = listed.filter(
-      (request) =>
-        request.source_branch === branch &&
-        (this.location.source
-          ? request.source_project_id === this.location.source.id
-          : request.source_project_id === undefined ||
-            request.project_id === undefined ||
-            request.source_project_id === request.project_id),
-    );
-    const open = whichOf(own, which, (request) => ({
+    const listed = async (state: "opened" | "locked") => {
+      const requests = (await this.read(
+        `${this.projectPath()}/merge_requests?state=${state}&source_branch=${encodeURIComponent(branch)}${onto}&per_page=20`,
+      )) as MergeRequestJson[];
+      if (!Array.isArray(requests)) throw unreadable(this.place, "its merge requests");
+      return requests.filter(
+        (request) => request.source_branch === branch && this.fromSource(request),
+      );
+    };
+    let open = whichOf(await listed("opened"), which, (request) => ({
       number: request.iid,
       base: request.target_branch,
     }));
+    // A request GitLab is merging is `locked`, which `state=opened` leaves out.
+    if (which && "number" in which && open?.iid !== which.number) {
+      open = (await listed("locked")).find((request) => request.iid === which.number) ?? open;
+    }
     return open ? this.changeOf(open) : null;
+  }
+
+  /** Source identity disambiguates a fork from an upstream branch with the same name. */
+  private fromSource(request: MergeRequestJson): boolean {
+    return this.location.source
+      ? request.source_project_id === this.location.source.id
+      : request.source_project_id === undefined ||
+          request.project_id === undefined ||
+          request.source_project_id === request.project_id;
   }
 
   async checks(change: ForgeChange, movedPast?: string) {
@@ -522,6 +532,7 @@ export class GitLabForge implements Forge {
     change: ForgeChange,
     headSha: string,
     way: MergeWay | undefined,
+    beforeSend?: () => void,
   ): Promise<MergeAnswer> {
     this.requireMaintainer();
     // The project's merges are read before every merge (`mergeWays`), never assumed.
@@ -538,7 +549,7 @@ export class GitLabForge implements Forge {
     const message = body ? `${title}\n\n${body}` : title;
     // Both attempts use GitLab's head guard (409 on a push). The merge train's
     // separate POST cannot carry the approved commit message.
-    const send = async (extra: { auto_merge?: true } = {}) =>
+    const send = async (extra: { auto_merge?: true } = {}, leaving?: () => void) =>
       (await this.client.request(
         "PUT",
         `${this.mergeRequestPath(iid)}/merge`,
@@ -551,15 +562,23 @@ export class GitLabForge implements Forge {
           ...extra,
         },
         GITLAB_READ_MAX_BYTES,
+        leaving,
       )) as MergeRequestJson | null;
-    let train = false;
-    let answer = await send().catch(async (caught: unknown) => {
+    let answer: MergeRequestJson | null;
+    try {
+      answer = await send();
+    } catch (caught) {
       if (!(caught instanceof GitLabRefusal) || caught.status !== 405) throw caught;
       // A 405 alone can also mean the request is not mergeable.
-      if (!(await this.trainRequired().catch(() => false))) throw caught;
-      train = true;
-      return send({ auto_merge: true });
-    });
+      if (!(await this.trainRequired())) throw caught;
+      return this.joinTrain(
+        iid,
+        headSha,
+        way,
+        (leaving) => send({ auto_merge: true }, leaving),
+        beforeSend,
+      );
+    }
     const unbound =
       answer?.iid !== iid && (typeof answer?.iid === "number" || answer?.state === "merged");
     if (answer?.state !== "merged" || unbound) {
@@ -572,8 +591,6 @@ export class GitLabForge implements Forge {
           caught instanceof Error ? caught.message : String(caught),
         );
       });
-      if (train && heldByGitLab(after) && headOf(after, this.place) === headSha)
-        return { queued: true };
       // Locked is GitLab still merging: no verdict yet, so the caller reads it back.
       if (after.state === "locked") {
         const error = new ForgeError("transient", `${this.place} is still merging !${iid}`);
@@ -591,21 +608,45 @@ export class GitLabForge implements Forge {
       }
       answer = after;
     }
-    const mergedHead =
-      typeof answer.sha === "string" && isFullCommitId(answer.sha) ? answer.sha : undefined;
-    // A fast-forward merge without squash writes no commit of its own, so
-    // GitLab names neither a merge nor a squash commit: the target branch
-    // went to the head itself.
-    const sha =
-      answer.merge_commit_sha ??
-      answer.squash_commit_sha ??
-      (way === "merge" ? mergedHead : undefined);
-    const from = sha !== undefined && sha === mergedHead ? fastForwardStart(answer) : undefined;
-    return {
-      ...(sha ? { sha } : {}),
-      ...(from ? { from } : {}),
-      ...(mergedHead ? { mergedHead } : {}),
-    };
+    return mergeReceipt(answer, way);
+  }
+
+  /**
+   * The required train's send. Once it has left, only a read showing this
+   * head held or merged says how it ended; anything else is unconfirmed, which
+   * is never sent again (docs/forge.md, "GitLab merge requests").
+   */
+  private async joinTrain(
+    iid: number,
+    headSha: string,
+    way: MergeWay,
+    send: (leaving: () => void) => Promise<MergeRequestJson | null>,
+    beforeSend: (() => void) | undefined,
+  ): Promise<MergeAnswer> {
+    let left = false;
+    let why = `${this.place} did not confirm that !${iid} joined its merge train`;
+    try {
+      const answer = await send(() => {
+        beforeSend?.();
+        left = true;
+      });
+      if (answer?.iid === iid && answer.state === "merged") return mergeReceipt(answer, way);
+    } catch (caught) {
+      // A refusal or a spent allowance is GitLab's word that it took nothing.
+      if (
+        !left ||
+        !(caught instanceof ForgeError && caught.failure === "transient") ||
+        (caught instanceof GitLabRefusal && caught.status === 429)
+      )
+        throw caught;
+      why = `${why}: ${caught.message}`;
+    }
+    const after = await this.mergeRequest(iid, true).catch(() => undefined);
+    if (after && (after.sha ?? after.diff_refs?.head_sha) === headSha) {
+      if (heldByGitLab(after)) return { queued: true };
+      if (after.state === "merged") return mergeReceipt(after, way);
+    }
+    return unconfirmedMerge(after?.merge_error ? `${why}: ${after.merge_error}` : why);
   }
 
   async inHostQueue(number: number): Promise<boolean> {
@@ -1053,6 +1094,24 @@ function numbered(change: ForgeChange, place: string): number {
     throw new ForgeError("unsupported", `${change.branch} has no merge request on ${place}`);
   }
   return change.number;
+}
+
+function mergeReceipt(answer: MergeRequestJson, way: MergeWay): MergeAnswer {
+  const mergedHead =
+    typeof answer.sha === "string" && isFullCommitId(answer.sha) ? answer.sha : undefined;
+  // A fast-forward merge without squash writes no commit of its own, so
+  // GitLab names neither a merge nor a squash commit: the target branch
+  // went to the head itself.
+  const sha =
+    answer.merge_commit_sha ??
+    answer.squash_commit_sha ??
+    (way === "merge" ? mergedHead : undefined);
+  const from = sha !== undefined && sha === mergedHead ? fastForwardStart(answer) : undefined;
+  return {
+    ...(sha ? { sha } : {}),
+    ...(from ? { from } : {}),
+    ...(mergedHead ? { mergedHead } : {}),
+  };
 }
 
 function heldByGitLab(request: MergeRequestJson): boolean {

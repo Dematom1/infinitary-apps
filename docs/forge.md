@@ -719,10 +719,13 @@ A GitLab project's direct-pr task delivers the way a GitHub one does: the crewma
   This [merge call](https://docs.gitlab.com/api/merge_requests/#merge-a-merge-request) keeps the checked head,
   squash choice and commit words;
   the separate merge train endpoint takes no commit message.
+  A settings read that fails keeps its own kind and no train request goes out.
+  The approval's last look runs again as the train request leaves (`mergeSendsAgain`), and a batch reads its members' approvals and held words again.
   A 200 is not a merge on its own: an answer that does not read merged is read back once.
   After the train request, a read of that head held by GitLab answers queued ("The host's merge queue").
-  Otherwise a lock is transient and anything else but merged is refused with GitLab's `merge_error`.
-  A locked merge request reads open and computing, never closed.
+  A train request whose answer was lost, or that no read shows held or merged, is unconfirmed and is not sent again; only a later merged or closed reading settles it.
+  After a direct request, a lock is transient and anything else but merged is refused with GitLab's `merge_error`.
+  A locked merge request reads open and computing, never closed, and a lookup that names it by number finds it in GitLab's `locked` list.
   The merge's commit is the merge commit or squash commit GitLab names; a merge without squash under the project's fast-forward merge method writes neither, so GitLab names neither, and the merge's commit is the merge request's head, where the branch now stands.
   Such a merge also names where the branch stood before it (`MergeAnswer.from`, `fastForwardStart`): the start of the diff version GitLab merged (`diff_refs.start_sha`, the target branch's head when GitLab made that version), taken only when that version's head is the merged head; project files count every commit between the two (docs/project-files.md, "Which text runs").
   GitLab merges only the head its newest diff version names, and a fast-forward needs the branch to still be an ancestor of that head, so every commit in that range is the merged version's own; one of them pushed straight to the branch after GitLab made the version is in the range too.
