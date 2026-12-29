@@ -720,10 +720,12 @@ A GitLab project's direct-pr task delivers the way a GitHub one does: the crewma
   squash choice and commit words;
   the separate merge train endpoint takes no commit message.
   A settings read that fails keeps its own kind and no train request goes out.
-  The approval's last look runs again as the train request leaves (`mergeSendsAgain`), and a batch reads its members' approvals and held words again.
+  The approval's last look runs again as the train request leaves (`mergeSendsAgain`), and a batch reads again its project address, its stacked changes, its members' approvals and held words.
+  As the train request leaves, the merge is kept as unconfirmed, so a restart before the answer sends nothing again; a definite answer from GitLab takes the mark back.
   A 200 is not a merge on its own: an answer that does not read merged is read back once.
   After the train request, a read of that head held by GitLab answers queued ("The host's merge queue").
-  A train request whose answer was lost, or that no read shows held or merged, is unconfirmed and is not sent again; only a later merged or closed reading settles it.
+  A train request whose answer was lost, unreadable or a server failure is read back once, as an accepted one is.
+  A train request that may have landed and that no read shows held or merged is unconfirmed and is not sent again; only a later merged or closed reading settles it.
   After a direct request, a lock is transient and anything else but merged is refused with GitLab's `merge_error`.
   A locked merge request reads open and computing, never closed, and a lookup that names it by number finds it in GitLab's `locked` list.
   The merge's commit is the merge commit or squash commit GitLab names; a merge without squash under the project's fast-forward merge method writes neither, so GitLab names neither, and the merge's commit is the merge request's head, where the branch now stands.

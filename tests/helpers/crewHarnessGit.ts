@@ -189,6 +189,8 @@ export class KeptForge implements Forge {
   }
   /** The branch has a merge queue of GitHub's own: a merge request is taken into it, never merged at once. */
   hostQueue = false;
+  /** Set for a host that follows a refused request with another, as a GitLab merge train does. */
+  mergeSendsAgain?: true;
   inQueue = false;
   queueReads = 0;
   /** Runs while the merge reads what it reads before its request leaves. */

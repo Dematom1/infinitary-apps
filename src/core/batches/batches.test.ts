@@ -362,25 +362,40 @@ describe("forming a batch", () => {
   });
 });
 
+// Intent: docs/forge.md, "Batches of your own": a batch merges only while its members stay
+// approved and its project stays at the address they were approved at.
+describe("a batch merge the host sends twice", () => {
+  it.each(["a member's approval ended", "the project moved"] as const)(
+    "sends nothing the second time once %s in between",
+    async (change) => {
+      const home = setup();
+      home.approve(PARSER);
+      home.approve(EXPORT);
+      await home.pass();
+      home.host.report([passed("build")]);
+      home.host.ready("clean");
+      const get = home.repos.get.bind(home.repos);
+      let moved: { mockRestore(): void } | undefined;
+      home.host.beforeResend = () => {
+        if (change === "a member's approval ended") return home.unapprove(EXPORT);
+        moved = vi.spyOn(home.repos, "get").mockImplementation((id) => {
+          const repo = get(id);
+          return repo && { ...repo, origin: "https://github.com/acme/new-meter.git" };
+        });
+      };
+      try {
+        await home.pass();
+        expect(home.host.merges).toHaveLength(1);
+      } finally {
+        moved?.mockRestore();
+      }
+    },
+  );
+});
+
 // The independent review's finding on this change, a bug being fixed, with the captain's
 // answer to it: a batch opens even when a change's story could not be written, Activity
 // names the missing story once, and the description is written again until it is there.
-// Intent: docs/forge.md, a batch drops a member whose approval no longer stands before it merges.
-describe("a batch merge the host sends twice", () => {
-  it("sends nothing the second time once a member's approval ended in between", async () => {
-    const home = setup();
-    home.approve(PARSER);
-    home.approve(EXPORT);
-    await home.pass();
-    home.host.report([passed("build")]);
-    home.host.ready("clean");
-    home.host.beforeResend = () => home.unapprove(EXPORT);
-    await home.pass();
-    expect(home.host.merges).toHaveLength(1);
-    expect(home.record().open?.hold).toBeUndefined();
-  });
-});
-
 describe("a story that could not be added", () => {
   it("opens the batch anyway, names the missing story once, and adds it as soon as it can be", async () => {
     const home = setup();

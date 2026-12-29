@@ -1011,6 +1011,7 @@ export class KeptApproval {
       },
       markUnbound: () => this.markAttempt(taskId, sent, "unbound"),
       markUnconfirmed: () => this.markAttempt(taskId, sent, "unconfirmed"),
+      markAnswered: () => this.markAttempt(taskId, sent, "unconfirmed", false),
       beforeDispatch: (dispatchHead, mark) => {
         const record = this.host.tasks.get(taskId);
         const now = standingAuthorization(record?.delivery);
@@ -1070,14 +1071,15 @@ export class KeptApproval {
     taskId: string,
     token: string | undefined,
     fact: "unbound" | "unconfirmed",
+    stands = true,
   ): void {
     const top = this.host.tasks.get(taskId)?.delivery?.mergeAuthorization;
     if (!token || !top) return;
     let changed = false;
     const attempt = (value: NonNullable<MergeAuthorization["attempt"]>) => {
-      if (value.token !== token || value[fact]) return value;
+      if (value.token !== token || (value[fact] === true) === stands) return value;
       changed = true;
-      return { ...value, [fact]: true as const };
+      return { ...value, [fact]: stands ? (true as const) : undefined };
     };
     const mark = (value: MergeAuthorization): MergeAuthorization => ({
       ...value,

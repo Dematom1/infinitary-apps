@@ -610,6 +610,7 @@ export class ChangeMerge {
           ),
         markUnbound: guard?.markUnbound,
         markUnconfirmed: guard?.markUnconfirmed,
+        markAnswered: guard?.markAnswered,
       });
       if (send.kind === "queued") return hostQueued(forge, change);
       if (send.kind === "merged") {

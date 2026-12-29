@@ -498,7 +498,7 @@ describe("GitLabForge", () => {
       }
     });
 
-    // Intent: INA-7's review of #2354: a train send that may have landed is never sent again.
+    // Intent: issue #2354 and docs/forge.md, a merge that may still land is never sent again.
     it("reads a 200 as unconfirmed, not queued, if the read-back lost auto-merge or names another head", async () => {
       for (const after of [
         { merge_when_pipeline_succeeds: false },
@@ -512,15 +512,19 @@ describe("GitLabForge", () => {
       }
     });
 
-    // Intent: INA-7's review of #2354: a train send that may have landed is never sent again.
+    // Intent: issue #2354 and docs/forge.md, a merge that may still land is never sent again.
     it("reads a lost reply or a failed confirmation as unconfirmed unless GitLab holds it", async () => {
       const lost = () => {
         throw new TypeError("socket hang up");
       };
       const unavailable = () => Response.json({ message: "Unavailable" }, { status: 503 });
+      // A 200 past the read limit: GitLab took the write and its answer says nothing.
+      const oversized = () =>
+        Response.json(request(held), { headers: { "content-length": String(64 * 1024 * 1024) } });
       for (const [reply, readBack, expected] of [
         [lost, { merge_when_pipeline_succeeds: false }, "unconfirmed"],
         [unavailable, { merge_when_pipeline_succeeds: false }, "unconfirmed"],
+        [oversized, { merge_when_pipeline_succeeds: false }, "unconfirmed"],
         [() => Response.json(request(held)), unavailable, "unconfirmed"],
         [lost, held, "queued"],
       ] as const) {
@@ -537,7 +541,7 @@ describe("GitLabForge", () => {
       }
     });
 
-    // Intent: INA-7's review of #2354 and docs/forge.md, "Failures are typed".
+    // Intent: issue #2354 and docs/forge.md, "Failures are typed".
     it("keeps the kind of a failed settings read and sends no train request", async () => {
       for (const [status, failure] of [
         [503, "transient"],
@@ -555,7 +559,7 @@ describe("GitLabForge", () => {
       }
     });
 
-    // Intent: INA-7's review of #2354 and docs/forge.md: a locked request reads open.
+    // Intent: issue #2354 and docs/forge.md, a locked merge request reads open, never closed.
     it("finds the named request while GitLab has it locked, and no other's", async () => {
       const locked = request({ state: "locked" });
       const { forge } = forgeAnswering((_method, _url, _init, query) =>

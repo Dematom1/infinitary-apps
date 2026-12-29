@@ -149,7 +149,7 @@ describe("merging a checked GitLab request", () => {
     },
   );
 
-  // Intent: INA-7's review of #2354: a request GitLab is merging is neither closed nor sent again.
+  // Intent: issue #2354, a request GitLab is merging is neither closed nor sent again.
   it("#2354: waits on a request its train holds locked", async () => {
     gitlab = await startGitLabStub("gitlab.com");
     gitlab.requireMergeTrain();

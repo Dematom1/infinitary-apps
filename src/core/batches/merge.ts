@@ -29,7 +29,7 @@ import {
   unfixed,
   withdraw,
 } from "./line";
-import { stackReady } from "./stackPractice";
+import { stackReady, stackStands } from "./stackPractice";
 import { keepTurn } from "./turns";
 import { BATCH_WORDS } from "./words";
 
@@ -302,11 +302,14 @@ export class BatchMerges {
     // A host that sends twice reads the last look again between the two.
     let withdrawn = false;
     const lastLook = () => {
-      const stands = open.members.every(
-        (member) =>
-          this.host.options.approved(member.taskId, member.head, repo) === true &&
-          this.host.options.guidanceHolds?.(member.taskId, member.head, repo) !== true,
-      );
+      const stands =
+        this.host.atBatchAddress(repo, open) &&
+        stackStands(this.host.options, repo, open.members) &&
+        open.members.every(
+          (member) =>
+            this.host.options.approved(member.taskId, member.head, repo) === true &&
+            this.host.options.guidanceHolds?.(member.taskId, member.head, repo) !== true,
+        );
       if (stands) return;
       withdrawn = true;
       throw new ForgeError("refused", "a member's approval no longer stands", true);
@@ -328,6 +331,16 @@ export class BatchMerges {
         prepare: (sent) => {
           sent();
           return forge.mergeSendsAgain ? lastLook : undefined;
+        },
+        // Saved as the second request leaves, so a restart reads it and sends nothing.
+        markUnconfirmed: () => {
+          this.host.save(repo.id, {
+            ...record,
+            open: { ...open, unconfirmed: { head: open.head } },
+          });
+        },
+        markAnswered: () => {
+          this.host.save(repo.id, record);
         },
       },
     );

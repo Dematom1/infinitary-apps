@@ -1054,6 +1054,7 @@ export class MergeReviews {
           atDispatch(forge, guard, () => guard?.beforeDispatch(candidate.headSha), sent),
         markUnbound: guard?.markUnbound,
         markUnconfirmed: guard?.markUnconfirmed,
+        markAnswered: guard?.markAnswered,
       });
       if (send.kind === "queued") return hostQueued(forge, change);
       if (send.kind === "merged")

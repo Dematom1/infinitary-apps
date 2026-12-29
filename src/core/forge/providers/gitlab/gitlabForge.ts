@@ -549,35 +549,35 @@ export class GitLabForge implements Forge {
     const message = body ? `${title}\n\n${body}` : title;
     // Both attempts use GitLab's head guard (409 on a push). The merge train's
     // separate POST cannot carry the approved commit message.
-    const send = async (extra: { auto_merge?: true } = {}, leaving?: () => void) =>
-      (await this.client.request(
-        "PUT",
-        `${this.mergeRequestPath(iid)}/merge`,
-        {
-          sha: headSha,
-          squash: way === "squash",
-          ...(way === "squash"
-            ? { squash_commit_message: message }
-            : { merge_commit_message: message }),
-          ...extra,
-        },
-        GITLAB_READ_MAX_BYTES,
-        leaving,
-      )) as MergeRequestJson | null;
+    const path = `${this.mergeRequestPath(iid)}/merge`;
+    const asked = {
+      sha: headSha,
+      squash: way === "squash",
+      ...(way === "squash"
+        ? { squash_commit_message: message }
+        : { merge_commit_message: message }),
+    };
     let answer: MergeRequestJson | null;
     try {
-      answer = await send();
+      answer = (await this.client.request(
+        "PUT",
+        path,
+        asked,
+        GITLAB_READ_MAX_BYTES,
+      )) as MergeRequestJson | null;
     } catch (caught) {
       if (!(caught instanceof GitLabRefusal) || caught.status !== 405) throw caught;
       // A 405 alone can also mean the request is not mergeable.
       if (!(await this.trainRequired())) throw caught;
-      return this.joinTrain(
-        iid,
-        headSha,
-        way,
-        (leaving) => send({ auto_merge: true }, leaving),
-        beforeSend,
-      );
+      const train = () =>
+        this.client.write(
+          "PUT",
+          path,
+          { ...asked, auto_merge: true },
+          `adding !${iid} to the merge train`,
+          beforeSend,
+        ) as Promise<MergeRequestJson | null>;
+      return this.joinTrain(iid, headSha, way, train);
     }
     const unbound =
       answer?.iid !== iid && (typeof answer?.iid === "number" || answer?.state === "merged");
@@ -620,26 +620,16 @@ export class GitLabForge implements Forge {
     iid: number,
     headSha: string,
     way: MergeWay,
-    send: (leaving: () => void) => Promise<MergeRequestJson | null>,
-    beforeSend: (() => void) | undefined,
+    send: () => Promise<MergeRequestJson | null>,
   ): Promise<MergeAnswer> {
-    let left = false;
     // i18n-exempt: served in the merge answer beside GitLab's own words, stays English
     let why = `${this.place} did not confirm that !${iid} joined its merge train`;
     try {
-      const answer = await send(() => {
-        beforeSend?.();
-        left = true;
-      });
+      const answer = await send();
       if (answer?.iid === iid && answer.state === "merged") return mergeReceipt(answer, way);
     } catch (caught) {
-      // A refusal or a spent allowance is GitLab's word that it took nothing.
-      if (
-        !left ||
-        !(caught instanceof ForgeError && caught.failure === "transient") ||
-        (caught instanceof GitLabRefusal && caught.status === 429)
-      )
-        throw caught;
+      // Only a write that may have landed is read back; a refusal is GitLab's word that it took nothing.
+      if (!(caught instanceof ForgeWriteError && caught.outcome === "uncertain")) throw caught;
       why = `${why}: ${caught.message}`;
     }
     const after = await this.mergeRequest(iid, true).catch(() => undefined);

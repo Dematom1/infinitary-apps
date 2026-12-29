@@ -19,6 +19,8 @@ type Dispatch = {
   prepare: (sent: () => void) => (() => void) | undefined;
   markUnbound?: () => void;
   markUnconfirmed?: () => void;
+  /** Takes back `markUnconfirmed` once the second request's own answer is known. */
+  markAnswered?: () => void;
 };
 
 /** The versionless host runs prepare's hook after its last read. A failed
@@ -31,15 +33,28 @@ export async function sendMerge(
   dispatch?: Dispatch,
 ): Promise<MergeSend> {
   let sent = !dispatch;
+  let resent = false;
   let answer: MergeAnswer | undefined;
   try {
     const leaving = dispatch?.prepare(() => {
       sent = true;
     });
-    answer = leaving
-      ? await forge.putIn(change, head, way, leaving)
+    // A second request is unconfirmed from the moment it leaves: a quit before its answer
+    // must not let a restart send it again.
+    const hook =
+      leaving && forge.mergeSendsAgain
+        ? () => {
+            leaving();
+            dispatch?.markUnconfirmed?.();
+            resent = true;
+          }
+        : leaving;
+    answer = hook
+      ? await forge.putIn(change, head, way, hook)
       : await forge.putIn(change, head, way);
   } catch (cause) {
+    if (resent && cause instanceof ForgeWriteError && cause.outcome === "failed")
+      dispatch?.markAnswered?.();
     if (cause instanceof ForgeError && cause.beforeSend) sent = false;
     const unbound = cause instanceof ForgeWriteError && cause.outcome === "uncertain";
     if (
@@ -58,6 +73,7 @@ export async function sendMerge(
     }
     return { kind: "refused", cause, sent };
   }
+  if (resent && !answer?.unconfirmed) dispatch?.markAnswered?.();
   if (answer?.unconfirmed) {
     dispatch?.markUnconfirmed?.();
     return { kind: "unconfirmed", ...answer.unconfirmed, unbound: false };
