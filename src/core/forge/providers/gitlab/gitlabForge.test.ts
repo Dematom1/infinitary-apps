@@ -1228,7 +1228,7 @@ describe("GitLabForge", () => {
       const read = await readChild({ status: "running", allow_failure: false }, [
         { id: 3, name: "deploy", status: "manual", allow_failure: false },
       ]);
-      expect(read).not.toContainEqual(["validate › deploy", "skipped"]);
+      expect(read).toContainEqual(["validate › deploy", "neutral"]);
     });
   });
 
