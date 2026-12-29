@@ -203,7 +203,7 @@ export type MergeGuard = {
    * same token, so no later open read of the pull request sends it again.
    */
   markUnconfirmed?: () => void;
-  /** Takes that mark back: the host's answer to the request is known. */
+  /** Takes that mark back: the host definitely refused the request. */
   markAnswered?: () => void;
   beforeDispatch: (head: string, mark?: boolean) => string | undefined;
 };

@@ -391,6 +391,31 @@ describe("a batch merge the host sends twice", () => {
       }
     },
   );
+
+  // Intent: docs/forge.md, a merge that may still land is never sent again.
+  it("keeps the merge unconfirmed when the app stops before it saves the queued answer", async () => {
+    const home = setup();
+    home.host.mergeQueue = true;
+    home.host.beforeResend = () => {};
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    const record = home.repos.recordBatch.bind(home.repos);
+    const stopped = vi.spyOn(home.repos, "recordBatch").mockImplementation((id, next) => {
+      if (next.open?.queued) throw new Error("the app stopped");
+      record(id, next);
+    });
+    await home.pass();
+    stopped.mockRestore();
+    expect(home.open().unconfirmed).toEqual({ head: home.open().head });
+    // The host takes it out of its queue while the app is closed.
+    home.host.queued.clear();
+    await home.restart();
+    await home.pass();
+    expect(home.host.merges).toHaveLength(2);
+  });
 });
 
 // The independent review's finding on this change, a bug being fixed, with the captain's

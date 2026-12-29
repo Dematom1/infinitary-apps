@@ -19,7 +19,9 @@ type Dispatch = {
   prepare: (sent: () => void) => (() => void) | undefined;
   markUnbound?: () => void;
   markUnconfirmed?: () => void;
-  /** Takes back `markUnconfirmed` once the second request's own answer is known. */
+  /** Takes back `markUnconfirmed` once the host definitely refused the second request. An
+   * answer it took keeps the mark until the saved outcome replaces it, so a quit between the
+   * two sends nothing again. */
   markAnswered?: () => void;
 };
 
@@ -73,7 +75,6 @@ export async function sendMerge(
     }
     return { kind: "refused", cause, sent };
   }
-  if (resent && !answer?.unconfirmed) dispatch?.markAnswered?.();
   if (answer?.unconfirmed) {
     dispatch?.markUnconfirmed?.();
     return { kind: "unconfirmed", ...answer.unconfirmed, unbound: false };

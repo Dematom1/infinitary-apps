@@ -9,9 +9,10 @@ import { APPROVED, approved, cleanFacts } from "../../../tests/helpers/crewHarne
 import { ForgeWriteError, type MergeAnswer, unconfirmedMerge } from "../forge";
 import { TaskService } from "../tasks/taskService";
 import { createChangeDelivery } from "./changeDelivery";
+import { KeptApproval } from "./keptApproval";
 
-// Integration budget (docs/test-cohorts.md): 160 sequences, each on a fresh kept merge fixture,
-// fastest of three Mac runs 34.7 s on a loaded host; five times is 180 s.
+// Integration budget (docs/test-cohorts.md): 192 sequences, each on a fresh kept merge fixture,
+// fastest of three Mac runs 39.2 s on a loaded host; five times, rounded up to a whole 5 s, is 200 s.
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -32,7 +33,13 @@ fakeCrewTimersEachTest();
 // the real settle owners over a stand-in forge that sends twice. A bounded check rather than a
 // spec check: these orders are few enough to run on the real code itself.
 
-const ANSWERS = ["queued", "unconfirmed", "refused", "the app quits before the answer"] as const;
+const ANSWERS = [
+  "queued",
+  "unconfirmed",
+  "refused",
+  "the app quits before the answer",
+  "the app quits before it saves the queued answer",
+] as const;
 type Answer = (typeof ANSWERS)[number];
 const EVENTS = [
   "nothing",
@@ -99,11 +106,17 @@ async function run(referenced: boolean, withdrawn: boolean, answer: Answer, even
     );
     supervisor.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
   };
+  const unsaved = answer === "the app quits before it saves the queued answer" && !withdrawn;
+  // The app stops between the host's answer and the write that records it.
+  const stopped = unsaved
+    ? vi.spyOn(KeptApproval.prototype, "afterAttempt").mockReturnValueOnce(undefined)
+    : undefined;
   supervisor.cardActions.act(h.card.id, "merge");
-  const quit = answer === "the app quits before the answer" && !withdrawn;
+  const quit = unsaved || (answer === "the app quits before the answer" && !withdrawn);
   await vi.waitFor(() => {
     const now = h.authorization();
     if (withdrawn) expect(now?.status).toBe("revoked");
+    else if (stopped) expect(stopped).toHaveBeenCalled();
     else if (quit) expect(sent).toHaveLength(1);
     else if (answer === "refused") expect(sent).toHaveLength(1);
     else expect(now?.waiting).toBeDefined();
@@ -113,6 +126,7 @@ async function run(referenced: boolean, withdrawn: boolean, answer: Answer, even
   const marked = h.authorization()?.attempt?.unconfirmed === true;
   h.crewmate.finishPrompt();
   await tick();
+  stopped?.mockRestore();
   if (quit) await restart(true);
   for (const event of events) {
     if (event === "the app restarts") await restart(false);
@@ -148,7 +162,7 @@ describe("a kept merge whose train request left (bounded check, #2354)", () => {
                 broken.push(`${name}: sent ${sent.length} times`);
               }
             }
-    expect(cases).toBe(160);
+    expect(cases).toBe(192);
     expect(broken).toEqual([]);
-  }, 180_000);
+  }, 200_000);
 });
