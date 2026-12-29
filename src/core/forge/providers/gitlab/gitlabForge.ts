@@ -574,6 +574,7 @@ export class GitLabForge implements Forge {
           "PUT",
           path,
           { ...asked, auto_merge: true },
+          // i18n-exempt: served in the forge's own failed-write words, stays English
           `adding !${iid} to the merge train`,
           beforeSend,
         ) as Promise<MergeRequestJson | null>;
