@@ -1105,7 +1105,7 @@ describe("a pushed branch's page", () => {
 // (upstream issue: merge trains on GitLab). With trains on, a merge card's click adds the
 // checked version to the train instead of merging it; only GitLab's 201 says it was
 // added, any other answer leaves the outcome unknown, and nothing is sent twice. A batch never uses a train. The answers are the ones GitLab's merge trains API
-// documents; none was checked against a real GitLab.
+// documents; only the shape of a queued request was read from a real GitLab.
 describe("a merge on a GitLab project with merge trains", () => {
   const head = "a".repeat(40);
   const change = {

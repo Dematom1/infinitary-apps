@@ -763,8 +763,9 @@ export interface Forge {
   ): Promise<MergeAnswer | undefined>;
   /**
    * Whether a merge of this version goes through the project's merge train now,
-   * read from where it lives: the train must be on and take that version (GitLab's
-   * takes only a head with a pipeline). Absent on a host with none.
+   * read from where it lives: the train must be on, and either hold the change
+   * already, at whatever version, or take that version (GitLab's takes only a
+   * head with a pipeline). Absent on a host with none.
    */
   mergesOnTrain?(version: { number: number; headSha: string }): Promise<boolean>;
   /**
@@ -775,8 +776,8 @@ export interface Forge {
   inHostQueue?(number: number): Promise<boolean>;
   /**
    * Whether the project's merge train holds this change now, read by number
-   * only, since a car names no head. Read for a merge a merge card's click
-   * handed over, never for a batch, which merges directly.
+   * only, since a car names no head. Read at a merge card's click and while
+   * the merge it handed over waits, never for a batch, which merges directly.
    */
   inMergeTrain?(number: number): Promise<boolean>;
   /**

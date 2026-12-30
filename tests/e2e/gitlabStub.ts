@@ -414,7 +414,7 @@ export async function startGitLabStub(host: string) {
           id: 100 * request.iid + 99,
           sha: createHash("sha1").update(`rebased ${current}`).digest("hex"),
           ref: `refs/merge-requests/${request.iid}/train`,
-          status: "running",
+          status: trainCars.has(request.iid) ? "running" : "failed",
           source: "merge_request_event",
           jobs: PASSED_JOBS,
           iid: request.iid,

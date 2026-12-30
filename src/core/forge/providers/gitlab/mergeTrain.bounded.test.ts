@@ -4,7 +4,8 @@ import { GitLabForge } from "./gitlabForge";
 
 // Intent: on a project with merge trains, a kept merge never merges directly a request its train
 // holds or put a pipeline on, and a request the train holds at the approved head is left as it is.
-// Every train car status GitLab documents, every shape of newest pipeline and every head, crossed.
+// Crossed: no car and each car status GitLab documents, the eight newest pipelines below, and the
+// request at the approved head or moved past it.
 const HEAD = "a".repeat(40);
 const MOVED = "b".repeat(40);
 const MADE = "d".repeat(40);

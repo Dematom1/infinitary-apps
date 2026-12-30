@@ -359,14 +359,19 @@ for (const now of ["held", "dropped"] as const) {
       const waiting = noteLines(page, task.key).filter({
         hasText: keptFeedLine("host-queue", forgePlace({ kind: "gitlab", host }) ?? host),
       });
-      await expect(waiting).toBeVisible({ timeout: 30_000 });
+      // A merge sent past the train ends in the merged line instead, and the writes below name it.
+      await expect(waiting.or(putInLine(page, task.key)).first()).toBeVisible({ timeout: 30_000 });
+      const project = `/api/v4/projects/${encodeURIComponent(GITLAB_STUB_PROJECT)}`;
+      const sent = gitlab.requests().slice(before);
+      // Every write counts, a refused one included.
+      expect(sent.filter((request) => !request.startsWith("GET "))).toEqual(
+        now === "held" ? [] : [`POST ${project}/merge_trains/merge_requests/1`],
+      );
       expect(gitlab.trainAdds()).toEqual(
         now === "held" ? [] : [{ iid: 1, sha: sentUp, squash: true, autoMerge: false }],
       );
       expect(gitlab.merges()).toEqual([]);
-      const project = `/api/v4/projects/${encodeURIComponent(GITLAB_STUB_PROJECT)}`;
-      const sent = gitlab.requests().slice(before);
-      expect(sent).not.toContain(`PUT ${project}/merge_requests/1/merge`);
+      await expect(waiting).toBeVisible();
       expect(
         await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id),
       ).toMatchObject({ status: "active", closedReason: null });

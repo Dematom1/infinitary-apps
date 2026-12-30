@@ -2210,7 +2210,7 @@ so a version GitLab reads no pipeline for (an explicit null) merges directly, on
 an answer that leaves the pipeline out, or whose merged-results commit cannot be read or lists no parents, is unknown and holds the click, with neither path taken:
 `POST merge_trains/merge_requests/:iid` with the checked head,
 `squash` and `auto_merge: false`,
-and only a 201 answers `queued`.
+and only a 201 says the request was added.
 A request the train already holds while it is still at the checked head is answered `queued` with nothing sent (`trainHoldsHead`), after the approval's last check:
 GitLab takes a direct merge of a queued request where trains are not enforced, past the train and restarting the cars behind it, and answers 409 to a second add.
 `sendMerge` asks for the train only when the caller brings a dispatch,
@@ -2238,9 +2238,9 @@ and the card of a request with no saved story all send the train (`changeMerge.t
 GitLab applies only a true `squash` on that call, so a request that still squashes is not added under a merge way that does not.
 A refusal stands: GitLab answers 409 both for a moved head and for a request the train already holds, and a train car names no head, so a car read after a refusal never turns it into an add.
 Any other answer than 201, or none, leaves the outcome not known and nothing is sent again.
-Only a handoff the app already confirmed (a 201) takes the car read:
-the app reads the car by number (`inMergeTrain`,
-never for a batch), and only while the merge request is still at the approved head, since a car names no head:
+The app reads the car by number (`inMergeTrain`), never for a batch:
+at each click, and again while a merge it answered `queued` waits.
+A car names no head, so a held one counts for the approved version only while the merge request is still at the approved head:
 a car that is idle,
 fresh,
 stale or merging is held,
