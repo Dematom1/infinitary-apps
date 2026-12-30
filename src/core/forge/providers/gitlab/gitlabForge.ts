@@ -1105,7 +1105,7 @@ export class GitLabForge implements Forge {
           const below = await this.pipelineJobs(child, rootProjectId, levels + 1, `${label} › `, {
             allowFailure: own.allow_failure === true,
             passed,
-            unstarted: under.unstarted || (passed && child.status === "manual"),
+            unstarted: passed && child.status === "manual",
           });
           jobs.push(...below.jobs);
           complete &&= below.complete;

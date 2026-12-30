@@ -1247,6 +1247,19 @@ describe("GitLabForge", () => {
               { id: 3, name: "deploy", status: "manual", allow_failure: false },
               { id: 4, name: "smoke", status: "created", allow_failure: false },
             ]);
+          // A trigger that already ran inside the child: its own child is mid-run.
+          if (path.endsWith("/pipelines/20/bridges"))
+            return Response.json([
+              {
+                id: 5,
+                name: "inner",
+                status: "success",
+                allow_failure: false,
+                downstream_pipeline: { id: 30, project_id: 7, status: "running" },
+              },
+            ]);
+          if (path.endsWith("/pipelines/30/jobs"))
+            return Response.json([{ id: 6, name: "late", status: "created", allow_failure: false }]);
           return Response.json([]);
         });
         const checks = await forge.checks({
@@ -1257,9 +1270,13 @@ describe("GitLabForge", () => {
         });
         return checks.items.map((item) => [item.name, item.state]);
       };
-      expect(await read("success", "manual")).toContainEqual(["validate › smoke", "skipped"]);
-      expect(await read("success", "running")).not.toContainEqual(["validate › smoke", "skipped"]);
-      expect(await read("running", "manual")).not.toContainEqual(["validate › smoke", "skipped"]);
+      const unstarted = await read("success", "manual");
+      expect(unstarted).toContainEqual(["validate › deploy", "skipped"]);
+      expect(unstarted).toContainEqual(["validate › smoke", "skipped"]);
+      // The grandchild is mid-run on its own, so its waiting stages are still waiting.
+      expect(unstarted).toContainEqual(["validate › inner › late", "pending"]);
+      expect(await read("success", "running")).toContainEqual(["validate › smoke", "pending"]);
+      expect(await read("running", "manual")).toContainEqual(["validate › smoke", "pending"]);
     });
 
     it("keeps a manual child job waiting under a trigger that has not passed", async () => {
