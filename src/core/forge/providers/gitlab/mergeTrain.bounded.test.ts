@@ -4,6 +4,8 @@ import { GitLabForge } from "./gitlabForge";
 
 // Intent: on a project with merge trains, a kept merge never merges directly a request its train
 // holds or put a pipeline on, and a request the train holds at the approved head is left as it is.
+// The exception the user kept: a version with no pipeline of its own, which GitLab's train refuses,
+// still merges directly when no car holds the request. A batch, not crossed here, does too.
 // Crossed: no car and each car status GitLab documents, the eight newest pipelines below, and the
 // request at the approved head or moved past it.
 const HEAD = "a".repeat(40);
@@ -21,7 +23,7 @@ const CARS = [
   { status: "skip_merged", held: false },
 ];
 
-/** `direct`: whether a maintainer-agreed direct merge is left for it, once no car holds it. */
+/** `direct`: whether the kept exception applies to it, once no car holds the request. */
 const PIPELINES = [
   { name: "none", pipeline: null, parents: [], direct: true },
   {
