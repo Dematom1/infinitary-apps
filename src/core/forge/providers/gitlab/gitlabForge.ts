@@ -142,7 +142,7 @@ type JobJson = {
 
 /** A trigger job: it runs no script, and its status follows the child pipeline it starts. */
 type BridgeJson = JobJson & {
-  downstream_pipeline?: { id: number; project_id?: number } | null;
+  downstream_pipeline?: { id: number; project_id?: number; status?: string } | null;
 };
 
 /** A job or trigger job read for a check: its label, and the pipeline it belongs to. */
@@ -1030,6 +1030,7 @@ export class GitLabForge implements Forge {
     const read = await this.pipelineJobs(pipeline, pipeline.project_id, 0, "", {
       allowFailure: false,
       passed: false,
+      unstarted: false,
     });
     for (const { run, ...job } of read.jobs) {
       const check = {
@@ -1058,7 +1059,9 @@ export class GitLabForge implements Forge {
    * does not count that pipeline. A child's jobs follow the trigger they sit
    * under: a trigger allowed to fail makes its child's failures allowed (at
    * every level), and under a trigger that already passed GitLab no longer
-   * waits on a manual job, so it reads skipped. Any other failed child job
+   * waits on a manual job, so it reads skipped; when GitLab marks that child
+   * pipeline `manual` it has nothing running or waiting for a runner, so the
+   * jobs it keeps `created` behind that manual job read skipped too. Any other failed child job
    * stays red.
    */
   private async pipelineJobs(
@@ -1066,7 +1069,7 @@ export class GitLabForge implements Forge {
     rootProjectId: number | undefined,
     levels: number,
     prefix: string,
-    under: { allowFailure: boolean; passed: boolean },
+    under: Under,
   ): Promise<{ jobs: PipelineJob[]; complete: boolean }> {
     const project = this.pipelineProject(pipeline);
     const jobs: PipelineJob[] = [];
@@ -1084,7 +1087,7 @@ export class GitLabForge implements Forge {
       const listed = await this.read(
         `${project}/pipelines/${pipeline.id}/bridges?per_page=100&page=${page}`,
       );
-      // i18n-exempt: only the app's log reads it, since a failed read of triggers fails the reading
+      // i18n-exempt: only the app's log reads it, since a failed read of triggers fails the reading, which the crewmate that asked is also told
       if (!Array.isArray(listed))
         throw unreadable(this.place, `pipeline #${pipeline.id}'s triggers`);
       for (const bridge of listed as BridgeJson[]) {
@@ -1098,9 +1101,11 @@ export class GitLabForge implements Forge {
           continue;
         }
         try {
+          const passed = under.passed || bridge.status === "success";
           const below = await this.pipelineJobs(child, rootProjectId, levels + 1, `${label} › `, {
             allowFailure: own.allow_failure === true,
-            passed: under.passed || bridge.status === "success",
+            passed,
+            unstarted: under.unstarted || (passed && child.status === "manual"),
           });
           jobs.push(...below.jobs);
           complete &&= below.complete;
@@ -1278,11 +1283,11 @@ function jobCheck(job: JobJson): ForgeCheck {
   };
 }
 
-/** A job as the trigger above it leaves it: see `GitLabForge.pipelineJobs`. */
-function underTrigger<T extends JobJson>(
-  job: T,
-  under: { allowFailure: boolean; passed: boolean },
-): T {
+/** What the trigger above a child's jobs leaves of them: see `GitLabForge.pipelineJobs`. */
+type Under = { allowFailure: boolean; passed: boolean; unstarted: boolean };
+
+function underTrigger<T extends JobJson>(job: T, under: Under): T {
+  if (under.unstarted && job.status === "created") return { ...job, status: "skipped" };
   const optional = under.allowFailure || (under.passed && job.status === "manual");
   return optional ? { ...job, allow_failure: true } : job;
 }

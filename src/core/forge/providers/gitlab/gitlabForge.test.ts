@@ -1034,7 +1034,7 @@ describe("GitLabForge", () => {
     ]);
   });
 
-  // The review of the trigger-job reading: the cases the spec and its adverse paths name.
+  // The trigger-job reading's cases and their adverse paths.
   describe("trigger jobs", () => {
     const readTriggers = async (bridges: (path: string) => Response, childJobs: unknown[] = []) => {
       const head = request().sha;
@@ -1222,6 +1222,44 @@ describe("GitLabForge", () => {
           { id: 3, name: "deploy", status: "manual", allow_failure: false },
         ]),
       ).toContainEqual(["validate › deploy", "skipped"]);
+    });
+
+    it("reads the jobs behind a skipped manual job as skipped when the child pipeline is manual", async () => {
+      const head = request().sha;
+      const read = async (triggerStatus: string, childStatus: string) => {
+        const { forge } = forgeAnswering((_method, path) => {
+          if (path.endsWith("/merge_requests/4/pipelines"))
+            return Response.json([
+              { id: 10, project_id: 7, sha: head, ref: "fm/task-1", status: "success" },
+            ]);
+          if (path.endsWith("/pipelines/10/bridges"))
+            return Response.json([
+              {
+                id: 2,
+                name: "validate",
+                status: triggerStatus,
+                allow_failure: false,
+                downstream_pipeline: { id: 20, project_id: 7, status: childStatus },
+              },
+            ]);
+          if (path.endsWith("/pipelines/20/jobs"))
+            return Response.json([
+              { id: 3, name: "deploy", status: "manual", allow_failure: false },
+              { id: 4, name: "smoke", status: "created", allow_failure: false },
+            ]);
+          return Response.json([]);
+        });
+        const checks = await forge.checks({
+          number: 4,
+          branch: "fm/task-1",
+          headSha: head,
+          url: null,
+        });
+        return checks.items.map((item) => [item.name, item.state]);
+      };
+      expect(await read("success", "manual")).toContainEqual(["validate › smoke", "skipped"]);
+      expect(await read("success", "running")).not.toContainEqual(["validate › smoke", "skipped"]);
+      expect(await read("running", "manual")).not.toContainEqual(["validate › smoke", "skipped"]);
     });
 
     it("keeps a manual child job waiting under a trigger that has not passed", async () => {

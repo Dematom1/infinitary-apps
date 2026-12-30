@@ -373,6 +373,27 @@ describe("GitLab pipeline evidence through crewmate tools and the key made there
     expect(text).toContain("downstream pipeline creation failed");
   });
 
+  it("marks a run read incomplete when its triggers run past the pages read", async () => {
+    const triggers = (page: number) =>
+      Array.from({ length: 100 }, (_, index) => ({
+        id: 1000 + page * 100 + index,
+        name: `trigger-${page}-${index}`,
+        status: "success",
+      }));
+    const { read } = await fixture({
+      route: (req, res) => {
+        const page = /\/pipelines\/10\/bridges.*[?&]page=(\d+)/.exec(req.url ?? "")?.[1];
+        if (!page) return false;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(triggers(Number(page))));
+        return true;
+      },
+    });
+    const text = (await read.run({ runId: 10 })).text;
+    expect(text).toContain("trigger-1-0");
+    expect(text).toMatch(/left out/);
+  });
+
   // INF-18500's approved plan, part logs-once, "the same for GitLab's and Bitbucket's log readers".
   it("reads a finished job's trace once for every later page", async () => {
     const { forge, read, seen } = await fixture();

@@ -928,7 +928,7 @@ A GitLab project's direct-pr task delivers the way a GitHub one does: the crewma
     a child in another project keeps only its trigger's own check,
     which carries that pipeline's result under `trigger:strategy`;
     a trigger allowed to fail makes its child's failed and cancelled jobs allowed to fail at every level,
-    and under a trigger that already passed a manual child job reads `skipped`;
+    and under a trigger that already passed a manual child job reads `skipped`, and so do the child's `created` jobs and triggers when GitLab marks that child pipeline `manual`, since nothing in it is running or waiting for a runner;
     any other failed child job stays red under a passed trigger, as a child pipeline counts beside its parent;
     and pagination limits mark the reading incomplete rather than inventing a pending check;
   - a running, created, pending, scheduled or waiting job or pipeline is `pending`; a failed one is `failure`, a cancelled one `cancelled`, a skipped one `skipped`;
@@ -1071,7 +1071,7 @@ A short read does keep the run's failed jobs on the repair ledger, so `check_cha
   A named run's jobs are the short read below, not a jobs page the crewmate has to page itself.
   The log and the artifact ZIP stay on these two tools, because GitHub answers both with a redirect to signed storage, which the gateway never follows, and neither is JSON.
 - `read_workflow({ runId })`, with no job, answers a short read: the run's name, state, version, link and attempt, then one line per job of the latest attempt, with that job's number, name, state, and where a failed job failed.
-  On GitLab the lines also list the pipeline's trigger jobs (one page of `/bridges`, each with GitLab's failure reason); an unreadable trigger list fails the read rather than reading as passed.
+  On GitLab the lines also list the pipeline's trigger jobs (`/bridges`, paged like the jobs, each with GitLab's failure reason); triggers past the pages read leave the read incomplete, and an unreadable trigger list fails the read rather than reading as passed.
   `ForgeWorkflows.jobs(runId)` reads `GET /repos/{owner}/{repo}/actions/runs/{id}/jobs?filter=latest`, 100 jobs a page, up to ten pages.
   A remainder past those pages, or past the answer's length, is named as how many jobs were left out.
 - `read_workflow({ runId: [...] })` answers up to 50 runs in one call, each as it reads alone ("Reading many runs together" below).
