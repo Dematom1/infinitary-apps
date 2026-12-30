@@ -1259,7 +1259,9 @@ describe("GitLabForge", () => {
               },
             ]);
           if (path.endsWith("/pipelines/30/jobs"))
-            return Response.json([{ id: 6, name: "late", status: "created", allow_failure: false }]);
+            return Response.json([
+              { id: 6, name: "late", status: "created", allow_failure: false },
+            ]);
           return Response.json([]);
         });
         const checks = await forge.checks({
