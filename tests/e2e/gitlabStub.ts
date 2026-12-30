@@ -32,7 +32,12 @@ import { join } from "node:path";
  *   merge request, as GitLab's service does. A moved `sha` is 409, checked
  *   first, and a request already on the train is 409 too, as GitLab's request
  *   specs have it; a train that is off or a request that is not open is 400.
- *   Nothing here was checked against a real GitLab;
+ *   No add here was checked against a real GitLab;
+ * - a merge request someone else put on the train (`trainRan`) reads as
+ *   GitLab.com answered for five queued ones on a fast-forward project: its
+ *   newest pipeline runs on its own train ref, on a commit rebased onto the
+ *   car ahead, which is that commit's one parent, and names no source head.
+ *   The pipeline stays the newest after the train drops the request;
  * - pipelines run for the merge request's current head unless one names an
  *   earlier head: a branch pipeline on the branch, a merge request pipeline
  *   on `refs/merge-requests/<iid>/head`, and a merged-results pipeline on
@@ -261,7 +266,9 @@ export async function startGitLabStub(host: string) {
   /** Whether a project with merge trains still takes a direct merge. */
   let trainsEnforced = true;
   /** Each merge request's train car, by its number. */
-  const trainCars = new Map<number, { status: "idle"; add: GitLabStubTrainAdd }>();
+  const trainCars = new Map<number, { status: "idle" | "fresh"; head: string }>();
+  /** The merge requests whose newest pipeline is one their train ran. */
+  const trainRuns = new Set<number>();
   const trainAdds: GitLabStubTrainAdd[] = [];
   /** The project's pushed branches, where it runs a pipeline on each one. */
   let pushedBranches: (() => string[]) | null = null;
@@ -375,6 +382,8 @@ export async function startGitLabStub(host: string) {
       iid?: number;
       /** A merged result's head: the second parent of its own commit. */
       merges?: string;
+      /** A train commit's one parent: the car ahead's commit. */
+      ahead?: string;
     }[] = history.map((past, index) => ({
       id: 10 + index,
       sha: createHash("sha1").update(`history ${index}`).digest("hex"),
@@ -400,6 +409,17 @@ export async function startGitLabStub(host: string) {
           ...(kind === "merge" ? { merges: head } : {}),
         });
       });
+      if (current && trainRuns.has(request.iid))
+        listed.push({
+          id: 100 * request.iid + 99,
+          sha: createHash("sha1").update(`rebased ${current}`).digest("hex"),
+          ref: `refs/merge-requests/${request.iid}/train`,
+          status: "running",
+          source: "merge_request_event",
+          jobs: PASSED_JOBS,
+          iid: request.iid,
+          ahead: createHash("sha1").update("car ahead").digest("hex"),
+        });
     }
     const requested = new Set([...mergeRequests.values()].map((request) => request.branch));
     for (const branch of pushedBranches?.() ?? []) {
@@ -759,7 +779,10 @@ export async function startGitLabStub(host: string) {
       if (request && method === "GET" && numbered?.[2] === undefined) {
         // A single merge request's read names its head pipeline; the lists do not.
         const head = headOfRequest(request);
-        const latest = listedPipelines().find((pipeline) => head && pipeline.sha === head);
+        const latest = listedPipelines().find(
+          (pipeline) =>
+            (pipeline.ahead && pipeline.iid === request.iid) || (head && pipeline.sha === head),
+        );
         send(200, {
           ...requestJson(request),
           head_pipeline: latest ? pipelineJson(latest) : null,
@@ -851,7 +874,7 @@ export async function startGitLabStub(host: string) {
         });
         if (method === "GET") {
           const car = trainCars.get(iid);
-          if (car) send(200, carJson(car.status, car.add.sha));
+          if (car) send(200, carJson(car.status, car.head));
           else send(404, { message: "404 Not found" });
           return;
         }
@@ -873,7 +896,7 @@ export async function startGitLabStub(host: string) {
             };
             if (add.squash) onTrain.squash = true;
             trainAdds.push(add);
-            trainCars.set(iid, { status: "idle", add });
+            trainCars.set(iid, { status: "idle", head });
             send(201, [carJson("idle", head)]);
           }
           return;
@@ -946,7 +969,12 @@ export async function startGitLabStub(host: string) {
       }
       const commit = /^\/repository\/commits\/([0-9a-f]{40})$/.exec(rest);
       if (method === "GET" && commit) {
-        const head = listedPipelines().find((pipeline) => pipeline.sha === commit[1])?.merges;
+        const made = listedPipelines().find((pipeline) => pipeline.sha === commit[1]);
+        if (made?.ahead) {
+          send(200, { id: commit[1], parent_ids: [made.ahead] });
+          return;
+        }
+        const head = made?.merges;
         if (!head) {
           send(404, { message: "404 Commit Not Found" });
           return;
@@ -975,6 +1003,15 @@ export async function startGitLabStub(host: string) {
     setMergeTrains: (on: boolean, enforced = true) => {
       mergeTrains = on;
       trainsEnforced = enforced;
+    },
+    /** Someone else put this merge request on the train, which holds it still or has dropped it. */
+    trainRan: (iid: number, now: "held" | "dropped") => {
+      const request = mergeRequests.get(iid);
+      const head = request && headOfRequest(request);
+      if (!head) throw new Error(`The stand-in holds no merge request ${iid} with a head`);
+      trainRuns.add(iid);
+      if (now === "held") trainCars.set(iid, { status: "fresh", head });
+      else trainCars.delete(iid);
     },
     /** Every project upload GitLab kept, in order, byte for byte. */
     uploads: () => uploads.map((upload) => ({ ...upload, bytes: Buffer.from(upload.bytes) })),

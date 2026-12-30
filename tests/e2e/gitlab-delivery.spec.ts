@@ -323,6 +323,68 @@ for (const host of HOSTS) {
   }
 }
 
+// Intent: a kept merge never takes a request out of its merge train. The project also takes direct
+// merges, as GitLab's default does, so a merge sent past the train would go through.
+for (const now of ["held", "dropped"] as const) {
+  test(`the captain's click on a merge request its train ${now === "held" ? "already holds leaves it there and sends nothing" : "dropped adds it again, never merging it directly"}`, async () => {
+    const host = "gitlab.com";
+    const userDataDir = scratchDir("infinitary-gitlab-train-");
+    const { bare } = seedNotesProject(userDataDir, host);
+    seedGitLabSignIn(userDataDir, host);
+    const gitlab = await startGitLabStub(host);
+    gitlab.headOf(headIn(bare));
+    gitlab.setMergeTrains(true, false);
+    const launched = await launchApp({
+      withMockProvider: true,
+      scenarios: [githubChange],
+      userDataDir,
+      env: gitlab.env,
+    });
+    try {
+      const { page } = launched;
+      const title = `field-notes ${GITHUB_CHANGE_PROMPT_MARKER}`;
+      await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
+      const card = shownCard(page, MOCK_GITHUB_CHANGE_CARD_TITLE);
+      await expect(card).toBeVisible({ timeout: 45_000 });
+      const task = (await page.evaluate(() => window.infinitary.tasks.board())).tasks.find(
+        (row) => row.title === title,
+      );
+      if (!task) throw new Error("The crewmate's task is missing");
+      const sentUp = headIn(bare)(task.repo?.branch ?? "");
+      gitlab.trainRan(1, now);
+      const before = gitlab.requests().length;
+
+      await page.getByRole("button", { name: MERGE_WORDS["merge-pr"], exact: true }).click();
+      await expandDock(page, "activity");
+      const waiting = noteLines(page, task.key).filter({
+        hasText: keptFeedLine("host-queue", forgePlace({ kind: "gitlab", host }) ?? host),
+      });
+      await expect(waiting).toBeVisible({ timeout: 30_000 });
+      expect(gitlab.trainAdds()).toEqual(
+        now === "held" ? [] : [{ iid: 1, sha: sentUp, squash: true, autoMerge: false }],
+      );
+      expect(gitlab.merges()).toEqual([]);
+      const project = `/api/v4/projects/${encodeURIComponent(GITLAB_STUB_PROJECT)}`;
+      const sent = gitlab.requests().slice(before);
+      expect(sent).not.toContain(`PUT ${project}/merge_requests/1/merge`);
+      expect(
+        await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id),
+      ).toMatchObject({ status: "active", closedReason: null });
+      const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+      if (evidence) {
+        writeFileSync(
+          join(evidence, `train-${now}-requests.txt`),
+          `Requests after the click:\n${sent.join("\n")}\n\nAdds: ${JSON.stringify(gitlab.trainAdds())}\nMerges: ${JSON.stringify(gitlab.merges())}\nActivity: ${await waiting.innerText()}\n`,
+        );
+        await page.screenshot({ path: join(evidence, `train-${now}-window.png`) });
+      }
+    } finally {
+      await launched.close();
+      await gitlab.close();
+    }
+  });
+}
+
 /** A failed job's log as GitLab keeps it: colour codes and its own section markers. */
 const FAILED_TRACE = [
   "\u001b[0Ksection_start:1760000000:step_script\r\u001b[0K\u001b[0K\u001b[36;1mExecuting step_script\u001b[0;m",
