@@ -1124,6 +1124,8 @@ describe("a merge on a GitLab project with merge trains", () => {
     trains?: boolean;
     add?: () => Response;
     car?: () => Response;
+    /** The car the train holds only once an add was sent, as one added meanwhile is. */
+    carAfterAdd?: () => Response;
     request?: Record<string, unknown>;
     commits?: Record<string, unknown>;
     projectDown?: boolean;
@@ -1132,12 +1134,14 @@ describe("a merge on a GitLab project with merge trains", () => {
     const order: string[] = [];
     const settings = { trains: host.trains ?? true };
     const at = forgeAnswering((method, path, init) => {
-      order.push(`${method} ${path.split("/merge_requests/")[1] ?? path.split("/").pop()}`);
+      const kind = path.includes("/merge_trains/") ? "car " : "";
+      order.push(`${method} ${kind}${path.split("/merge_requests/")[1] ?? path.split("/").pop()}`);
       if (method !== "GET") sent.push({ method, path, body: JSON.parse(String(init?.body)) });
       if (path.endsWith("/merge_trains/merge_requests/4")) {
         if (method === "POST")
           return (host.add ?? (() => Response.json([car("idle")], { status: 201 })))();
-        return (host.car ?? (() => new Response(null, { status: 404 })))();
+        const added = sent.some((call) => call.method === "POST") ? host.carAfterAdd : undefined;
+        return (added ?? host.car ?? (() => new Response(null, { status: 404 })))();
       }
       if (path.endsWith("/merge_requests/4/merge"))
         return Response.json(request({ state: "merged", merge_commit_sha: "b".repeat(40) }));
@@ -1374,12 +1378,70 @@ describe("a merge on a GitLab project with merge trains", () => {
     ]);
   });
 
+  // Intent: a kept merge of a request already on the train must not take it out of the train.
+  // Its shape is one GitLab.com answered for five queued requests on a fast-forward project: the
+  // newest pipeline on the request's own train ref, on a commit whose one parent is the car
+  // ahead's, and no source head named.
+  describe("a request the train already holds", () => {
+    const rebased = "d".repeat(40);
+    const queued = {
+      request: {
+        head_pipeline: { sha: rebased, ref: "refs/merge-requests/4/train", project_id: 7 },
+      },
+      commits: { [rebased]: { id: rebased, parent_ids: ["e".repeat(40)] } },
+    };
+    const held = { ...queued, car: () => Response.json(car("fresh")) };
+
+    it("is answered queued with nothing sent, after the approval's last check", async () => {
+      const { forge, sent } = await onTrain(held);
+      await forge.mergeWays();
+      const lastCheck = vi.fn();
+      expect(await sendMerge(forge, change, head, "squash", { prepare: () => lastCheck })).toEqual({
+        kind: "queued",
+      });
+      expect(lastCheck).toHaveBeenCalledOnce();
+      expect(sent).toEqual([]);
+    });
+
+    it("is not answered queued when the approval's last check stops the merge", async () => {
+      const { forge, sent } = await onTrain(held);
+      const withdrawn = () => {
+        throw new Error("newer words");
+      };
+      expect(
+        await sendMerge(forge, change, head, "squash", { prepare: () => withdrawn }),
+      ).toMatchObject({ kind: "refused", sent: false });
+      expect(sent).toEqual([]);
+    });
+
+    it("is added to the train again, never merged directly, once the train dropped it", async () => {
+      const { forge, sent } = await onTrain(queued);
+      expect(await sendMerge(forge, change, head, "squash", { prepare: () => () => {} })).toEqual({
+        kind: "queued",
+      });
+      expect(sent).toEqual([
+        { method: "POST", path: train, body: { sha: head, squash: true, auto_merge: false } },
+      ]);
+    });
+
+    it("sends nothing where the car cannot be read", async () => {
+      const { forge, sent } = await onTrain({
+        ...queued,
+        car: () => new Response(null, { status: 500 }),
+      });
+      expect(
+        await sendMerge(forge, change, head, "squash", { prepare: () => () => {} }),
+      ).toMatchObject({ kind: "refused", sent: false });
+      expect(sent).toEqual([]);
+    });
+  });
+
   // A way that keeps commits makes the add read the request's squash state first.
-  it("runs the last check after the squash-state read and before the add leaves", async () => {
+  it("runs the last check after the car and squash-state reads and before the add leaves", async () => {
     const keeping = { request: { squash: false, squash_on_merge: false } };
     const { forge, order } = await onTrain(keeping);
     await forge.putIn(change, head, "merge", () => order.push("last check"), true);
-    expect(order).toEqual(["GET 4", "last check", "POST 4"]);
+    expect(order).toEqual(["GET car 4", "GET 4", "last check", "POST car 4"]);
     const stopped = await onTrain(keeping);
     await expect(
       stopped.forge.putIn(
@@ -1411,7 +1473,7 @@ describe("a merge on a GitLab project with merge trains", () => {
     ["never answered", lost],
     ["only scheduled it", () => new Response(null, { status: 202 })],
   ])("leaves an add unknown when GitLab %s, even where the train holds a car", async (_, add) => {
-    const { forge, sent } = await onTrain({ add, car: () => Response.json(car("fresh")) });
+    const { forge, sent } = await onTrain({ add, carAfterAdd: () => Response.json(car("fresh")) });
     expect(await forge.putIn(change, head, "squash", undefined, true)).toEqual({
       unconfirmed: { message: expect.stringContaining("train") },
     });
@@ -1424,12 +1486,13 @@ describe("a merge on a GitLab project with merge trains", () => {
     expect(sent).toHaveLength(1);
   });
 
-  // GitLab answers 409 both when the head moved and when the train already holds the request.
-  it("keeps a 409 a refusal whatever car the train holds", async () => {
+  // GitLab answers 409 both when the head moved and when the train already holds the request,
+  // which another person's add can make true after the car was read.
+  it("keeps a 409 a refusal whatever car the train holds after it", async () => {
     for (const request of [{ sha: "c".repeat(40) }, {}]) {
       const refused = await onTrain({
         add: () => new Response(null, { status: 409 }),
-        car: () => Response.json(car("idle")),
+        carAfterAdd: () => Response.json(car("idle")),
         request,
       });
       await expect(

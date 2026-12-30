@@ -648,6 +648,8 @@ export class GitLabForge implements Forge {
    * train where they are not. Only GitLab's 201 says the request was added; a
    * refusal says nothing was, and anything else is an unknown outcome, never
    * sent again; a later read of the car (`inMergeTrain`) is the caller's.
+   * A request the train already holds at the checked head is queued as it is:
+   * GitLab answers 409 to a second add, which reads as a refusal.
    */
   private async addToTrain(
     iid: number,
@@ -655,6 +657,11 @@ export class GitLabForge implements Forge {
     squash: boolean,
     beforeSend: (() => void) | undefined,
   ): Promise<MergeAnswer> {
+    if (await this.trainHoldsHead(iid, headSha)) {
+      // The approval's last check stands before a queued answer as it does before an add.
+      beforeSend?.();
+      return { queued: true };
+    }
     // GitLab's train add applies only a true `squash`: a request set to squash keeps squashing.
     if (!squash && (await this.squashesOnMerge(iid)))
       throw new ForgeError(
@@ -685,6 +692,14 @@ export class GitLabForge implements Forge {
     }
     // i18n-exempt: served to the crewmate in the merge answer, stays English
     return unconfirmedMerge(`${answered} Nothing is sent again until a read shows how it ended.`);
+  }
+
+  /**
+   * A car names no head, and a push takes the request off the train: the car is read before the
+   * head, so a held car followed by the checked head was that head's own.
+   */
+  private async trainHoldsHead(iid: number, headSha: string): Promise<boolean> {
+    return (await this.inMergeTrain(iid)) && (await this.mergeRequest(iid)).sha === headSha;
   }
 
   private async squashesOnMerge(iid: number): Promise<boolean> {
@@ -742,6 +757,9 @@ export class GitLabForge implements Forge {
 
   async mergesOnTrain(version: { number: number; headSha: string }): Promise<boolean> {
     if (!(await this.trainsEnabled())) return false;
+    // Where trains are not enforced, GitLab merges a queued request directly when asked to, past
+    // the train, and restarts the cars behind it.
+    if (await this.inMergeTrain(version.number)) return true;
     // GitLab's train takes only a head with a pipeline and answers 400 otherwise, while a project
     // whose trains are on but not enforced still merges that request directly.
     const request = await this.mergeRequest(version.number);
@@ -757,8 +775,8 @@ export class GitLabForge implements Forge {
     if (pipeline.sha === version.headSha || pipeline.source_sha === version.headSha) return true;
     const project =
       pipeline.project_id === undefined ? this.projectPath() : `/projects/${pipeline.project_id}`;
-    // Only this request's own merged-result or train pipeline can stand for the head through the
-    // commit it made; any other pipeline on another commit is another head's.
+    // Only this request's own merged-result pipeline, through the commit it made, or its own train
+    // pipeline can stand for the head; any other pipeline on another commit is another head's.
     if (typeof pipeline.ref !== "string")
       throw new ForgeError(
         "transient",
@@ -766,6 +784,9 @@ export class GitLabForge implements Forge {
       );
     const ref = MERGE_REQUEST_REF.exec(pipeline.ref);
     if (!ref || Number(ref[1]) !== version.number || ref[2] === "head") return false;
+    // A train rebases a fast-forward request onto the car ahead, so its pipeline's commit need not
+    // name the head at all; only a request that went through the train has one.
+    if (ref[2] === "train") return true;
     // A merged-results commit that cannot be read is unknown, never another head's pipeline.
     let commit: { parent_ids?: unknown } | null;
     try {
