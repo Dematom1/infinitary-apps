@@ -2,10 +2,11 @@ import { resolve as resolvePath } from "node:path";
 import { formatDurationShort } from "@shared/durationWords";
 import type { FmEvent } from "@shared/events";
 import { reportSummary } from "@shared/feed";
-import { englishOf, type SaidPart, said, saidPart } from "@shared/i18n/said";
+import { englishOf, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
 import { interruptedJobNote } from "../bootRecovery";
 import { OrderTooLongError } from "../connection/orderFrame";
+import { FolderHoldsMount } from "../folderMounts";
 import { unstepped } from "../freeze/passSteps";
 import { crewmateJobEndWake, type JobExit } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
@@ -24,6 +25,7 @@ import {
 import type { TaskRecord } from "../storage/taskRecords";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
+import type { WorktreeRetirement } from "../workspace/workspaceService";
 import { recordLocalTip, recordUnpushed } from "./checkedOutHead";
 import { CheckWatcher } from "./checkWatch";
 import type { CrewCore } from "./crewCore";
@@ -251,7 +253,8 @@ export class CrewWatch {
    * Boot-time fleet reconciliation (WI-7). Closed rows still holding a
    * worktree retire it, and so does every directory under the worktrees
    * area that no record explains - the same rule as a close: the work is
-   * saved on a hidden kept ref first, and only a failed save keeps a tree.
+   * saved on a hidden kept ref first, and only a failed save or something
+   * mounted in a tree keeps it.
    * Every task branch (marked as a task's, or `fm/task-*`) that no live row explains - no record at all,
    * or a row that is closed without a worktree, or open and not yet
    * started - is deleted too, its work saved on the kept ref first
@@ -288,7 +291,9 @@ export class CrewWatch {
    * between creating a tree and recording it - retires like a closed
    * task's: work saved on the kept ref named for the directory, then
    * removed. A tree a live or dispatching row might own is never touched,
-   * and neither is one whose work cannot be saved. Answers the names kept.
+   * and neither is one whose work cannot be saved. Answers the names kept
+   * for that; one its mounts keep has no record to say so on, so it is said
+   * here.
    */
   private async retireOrphanWorktrees(): Promise<string[]> {
     const explained = (name: string): boolean => {
@@ -306,25 +311,34 @@ export class CrewWatch {
         );
     };
     const kept: string[] = [];
+    const staysMounted = (refusal: FolderHoldsMount): void =>
+      this.core.options.broadcastEvent({ type: "firstmate_note", ...saidLine(refusal.said) });
     for (const name of this.core.options.workspace.listWorktreeDirs()) {
       if (explained(name)) continue;
       const workspace = await this.core.options.workspace.workspaceAt(name);
       // A dispatch may have claimed the name while git was awaited.
       if (explained(name)) continue;
       if (!workspace) {
-        if (!(await this.core.options.workspace.removeEmptyWorktreeDir(name))) {
-          console.warn(`[workspace] kept ${name}: not a working copy of its own`);
-          kept.push(name);
+        try {
+          if (await this.core.options.workspace.removeEmptyWorktreeDir(name)) continue;
+        } catch (caught) {
+          if (!(caught instanceof FolderHoldsMount)) throw caught;
+          staysMounted(caught);
+          continue;
         }
+        console.warn(`[workspace] kept ${name}: not a working copy of its own`);
+        kept.push(name);
         continue;
       }
-      const retired = await this.core.options.workspace
-        .retireTaskWorktree(workspace)
-        .catch((caught): { outcome: "kept"; reason: string } => ({
+      const retired = await this.core.options.workspace.retireTaskWorktree(workspace).catch(
+        (caught): WorktreeRetirement => ({
           outcome: "kept",
           reason: caught instanceof Error ? caught.message : String(caught),
-        }));
-      if (retired.outcome === "kept") kept.push(name);
+        }),
+      );
+      if (retired.outcome === "kept" && retired.mounts)
+        staysMounted(new FolderHoldsMount(retired.mounts, workspace.cwd));
+      else if (retired.outcome === "kept") kept.push(name);
       else if (retired.kept) {
         console.info(`[workspace] removed ${name}; its work is saved at ${retired.kept.ref}`);
       }
@@ -547,8 +561,10 @@ export class CrewWatch {
       const cut = this.core.options.inbox.allFor(recipient).some(
         (row) =>
           row.cuts > 0 ||
-          // A provider's carry-on row waits on the provider, not on the restart.
-          (row.facts?.kind === "turn-resumed" && row.facts.stopped !== "provider"),
+          // A provider's or an account's carry-on row waits on that, not on the restart.
+          (row.facts?.kind === "turn-resumed" &&
+            row.facts.stopped !== "provider" &&
+            row.facts.stopped !== "account"),
       );
       if (cut || record.activity === "running") {
         carrying.push(record);
@@ -1322,14 +1338,18 @@ export class CrewWatch {
         this.mainCheckWake?.poll(now),
       ]),
     );
-    this.afterWatchReads();
+    await this.afterWatchReads();
   }
 
   /** The cards' work once a look's reads came back, for `read`'s tasks or every one. */
-  private afterWatchReads(read?: readonly string[]): void {
+  private async afterWatchReads(read?: readonly string[]): Promise<void> {
     // It runs outside the look's own step, so each part is timed as its own.
     const step = this.core.options.step ?? unstepped;
-    step("settle-facts", () => this.core.cards.refreshSettleFacts(read));
+    if (read) step("settle-facts", () => this.core.cards.refreshSettleFacts(read));
+    else {
+      await this.core.cards.refreshSettleFactsInTurns((run) => step("settle-facts", run));
+      if (this.core.disposed()) return;
+    }
     // A hold whose end writes nothing - a failed read, a lane that can no
     // longer deliver - ends here (INF-6241).
     step("held-recheck", () => this.core.cards.recheckHeld());
@@ -1345,7 +1365,7 @@ export class CrewWatch {
       Promise.all([this.checkWatch?.poll(now, "standing"), this.runWatch?.poll(now)]),
     );
     if (!read?.length) return;
-    this.afterWatchReads(read);
+    await this.afterWatchReads(read);
   }
 
   /**

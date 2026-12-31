@@ -70,6 +70,11 @@ export type ForgeChange = {
   /** Where the person can open it; null where the host has no page for it. */
   url: string | null;
   branch: string;
+  /**
+   * The app's own batch, whose record names its branch: a project may name batch branches as it
+   * likes, so `branch` alone need not tell.
+   */
+  batch?: true;
   headSha: string;
   /** Source repository when the host reports it, including when the source is a fork. */
   headRepo?: string;
@@ -153,9 +158,10 @@ export type ForgeCheck = {
    */
   summary?: boolean;
   /**
-   * A `pending` row for a workflow the version is expected to run and has no
-   * run of yet (`awaitedWorkflows.ts`): the app's own marker, never a check
-   * that ran.
+   * A row for a workflow the version is expected to run and has no run of
+   * (`awaitedWorkflows.ts`), or for a job absent from a batch's newly named
+   * branch or a check skipped there (`batches/workflows.ts`): the app's own
+   * marker, never a check that ran.
    */
   awaited?: true;
   ref?: string;
@@ -186,8 +192,21 @@ export type WatchedChecks = (change: ForgeChange) => Promise<ForgeChecks | undef
 
 export type ForgeOverall = "green" | "red" | "pending";
 
+/** One job of a batch's checks, by a name its CI gives it on any branch. */
+export type ForgeJob = {
+  name: string;
+  /** `skipped` where it did not run, and `pending` where it is still to run or waits for a person. */
+  state: ForgeCheckState;
+};
+
 export type ForgeChecks = {
   complete?: boolean;
+  /**
+   * What a batch's checks (`ForgeChange.batch`) are compared by across branch names, where no
+   * check names its workflow (docs/forge.md, "A project's batch branch name"). Absent for any
+   * other change, where the host gives no such name, and where it is not known yet.
+   */
+  jobs?: ForgeJob[];
   /** A known read refusal, preserved with partial facts rather than hidden as running. */
   problem?: string;
   /** Legacy readers may supply this; the host never uses it as a verdict. */

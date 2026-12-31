@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
+import { computerSizeStandIn, thisComputerSize } from "@core/browser/browserLimit";
 import { changesWithout } from "@core/connection/contractChanges";
 import { shellSignIn } from "@core/devices/addressSignIn";
 import { ownComputerName } from "@core/devices/computerName";
@@ -15,10 +16,11 @@ import {
   resumeInBackground,
   startInBackground,
 } from "@core/helper/background";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import { grantFollowed } from "@core/helper/fromWindow";
 import { workForUpdate } from "@core/helper/workForUpdate";
 import { JoinHeldError } from "@core/homeMove/joinHeld";
-import { hostEnv, hostPath } from "@core/hostEnv";
+import { hostPath } from "@core/hostEnv";
 import type { Core } from "@core/index";
 import { isAllowedOpenExternalUrl } from "@core/openExternal";
 import { PanelLog } from "@core/panels/panelLog";
@@ -65,7 +67,6 @@ import { remoteAllowed } from "@shared/remoteAccess";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session } from "electron";
 import { hostDesktop, hostPlatform, hostSystemVersion } from "../core/platform";
 import { giveProgramsOnlyTheirDescriptors } from "../core/programDescriptors";
-import { relaunchInstalledCopy } from "./appImageRestart";
 import { nameAppMenu } from "./appMenu";
 import {
   betweenStops,
@@ -92,6 +93,7 @@ import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
 import { FrameMountRegistry } from "./frames/frameMounts";
 import { type FrameHosts, handleFrameProtocol } from "./frames/frameProtocol";
+import { panelMountLimit } from "./frames/panelMountLimit";
 import { armFreezeRecorder } from "./freezeArming";
 import { handOverProfileDir, runHandOver } from "./handOver";
 import { handOverNames, handOverReach } from "./handOverReach";
@@ -127,6 +129,7 @@ import { startOwnDisplay, xvfbFailedWords } from "./ownDisplay";
 import { createPanelPreviewer } from "./panelPreviewWindow";
 import { choosePresenceReading, presenceWatch } from "./presence";
 import { followSecondLaunches, watchRefusedLaunch } from "./refusedLaunch";
+import { relaunchInstalledCopy } from "./relaunchInstalledCopy";
 import { resetsFor } from "./reset/wiring";
 import {
   clearWindowAnswers,
@@ -183,6 +186,7 @@ import {
 } from "./windows";
 import { ensureWindowsGit, GIT_SETUP_WORDS, windowsGitDeps } from "./windowsGitSetup";
 import { windowsAppUserModelId } from "./windowsStartup";
+import { WindowWaits } from "./windowWaits";
 import { workContext, workEntryStart, workKeepsOwnCopy } from "./workContext";
 
 /**
@@ -419,7 +423,6 @@ export async function startApp(
       isolated: false,
       execPath,
       args,
-      env: hostEnv(),
       pid: process.pid,
       electronRelaunch: (next, nextArgs) => {
         app.relaunch({ args: [...nextArgs], ...(next ? { execPath: next } : {}) });
@@ -1132,9 +1135,12 @@ export async function startApp(
       // browsers (docs/browser-door.md, "Frames"); made below, after the connection starts.
       let frameHosts: FrameHosts | null = null;
       const browserFrames = new BrowserFrames(() => frameHosts);
+      const waits = new WindowWaits(appPathsFor(dataDir).windowWaitsPath, app.getVersion());
       const shell: Shell = new Shell({
+        waits,
         keyReminders: () => keyReminders,
         chooseBrowserFiles: host.browser?.chooseFiles,
+        ...(host.unsentWords ? { unsentWords: host.unsentWords } : {}),
         keySystem: desktop.keys,
         speech: {
           userData: dataDir,
@@ -1198,6 +1204,7 @@ export async function startApp(
                   startInBackground(workBackground, {
                     launcher: launcher ?? work.launcher,
                     env: work.backgroundEnv,
+                    proxy: carriedProxy(process.env),
                     app: kept,
                   }),
                 // Only a Mac's installer refuses an app that still runs.
@@ -1358,7 +1365,7 @@ export async function startApp(
         ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
         ...(host.secrets?.recovery ? { secretRecovery: host.secrets.recovery } : {}),
         // This computer's own system confirmation, as its Secrets confirm a use:
-        // it confirms the first approving device, and on a Windows PC also Take over (docs/devices.md, "Taking over").
+        // it confirms the first approving device, and on a Windows PC and Linux also Take over (docs/devices.md, "Taking over").
         ownAuthentication: () => secrets?.authentication,
         // The view's dial hands the look its own signal, which ends with the
         // policy's remote access and with the view's connection, so a look
@@ -1391,6 +1398,8 @@ export async function startApp(
                 work: crewWorkHeldThere((step) => shell.dispatch("inf:update:hold", [step])),
               }
             : {}),
+          // It waits for the words this window holds, however it was started.
+          ...(host.unsentWords ? { words: host.unsentWords } : {}),
           // This computer's own policy locks the channel this copy reads
           // (docs/managed-policy.md, "The update channel").
           policy: channelPolicyOf(policy),
@@ -1497,6 +1506,11 @@ export async function startApp(
       // version asked for, whichever computer it is on - with the first mate's
       // panel library when those files were built for another version.
       const frameMounts = new FrameMountRegistry({
+        // Sized from this computer's memory as its task browsers are; the
+        // dev and end-to-end stand-in INFINITARY_COMPUTER_SIZE answers here.
+        panelCap: panelMountLimit(
+          computerSizeStandIn(process.env, app.isPackaged) ?? thisComputerSize(),
+        ),
         panels: {
           libPins: frameLibPins,
           version: app.getVersion(),
@@ -1614,6 +1628,7 @@ export async function startApp(
         isRelease,
         pageArguments,
         keyReminders: reminders,
+        waits,
       });
       followReleaseNotes = opened.followReleaseNotes;
       reopen = opened.reopen;

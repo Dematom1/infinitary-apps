@@ -12,6 +12,7 @@ import {
 import { crewSpeedSchema, speedSelectionSchema } from "./crewSpeed";
 import { cutOffSchema, fmEventSchema, turnFailedSchema, usageSchema } from "./events";
 import { filesAnswerSchema, filesReadInputSchema } from "./files";
+import { unremovedMountsSchema } from "./folderMounts";
 import { HOOKS_MAX, hookRunSchema } from "./hooks";
 import { imageGenerationChoiceSchema } from "./imageGeneration";
 import { keptFilesKeepSchema } from "./keptFiles";
@@ -68,7 +69,12 @@ export {
   type SinceRead,
   sinceReadSchema,
 } from "./workCopies";
-export { CHECKED_FILES_MAX_PER_ORDER } from "./workCopyOrders";
+export {
+  CHECKED_FILES_MAX_PER_ORDER,
+  followProjectOrder,
+  followsProjectAddress,
+  movedAddressOrder,
+} from "./workCopyOrders";
 export { placedSecretsSchema } from "./workSecrets";
 export { HANDOVER_FILE_NAME, type HandoverFile, handoverFileSchema } from "./workTools";
 
@@ -331,6 +337,15 @@ export const placedSpecSchema = z.object({
    * computer that lists `app-command-tool`.
    */
   appCommandTool: z.boolean().optional(),
+  /**
+   * The instructions are a builder's short text, so this computer's `guide`
+   * command answers with the rules that text leaves to the guides
+   * (docs/orchestrator-contract.md, "What a builder is served"). The home
+   * sends it, and `withoutSource`, only to a computer that lists `builder-text`.
+   */
+  builderText: z.literal(true).optional(),
+  /** The computer adds no Infinitary source facts to the instructions: the project is not the app. */
+  withoutSource: z.literal(true).optional(),
   /**
    * An unsafe data reader's fence (`SessionSpec.fenced`, docs/agents-reach.md):
    * only the coding set's reads, each confined to the working copy, and no
@@ -1298,6 +1313,8 @@ export const workOrders = {
    * Removes leftovers only, after the home checks age and live dependencies.
    * With `keep` (`kept-files-there.md`) it moves them into that computer's
    * kept-files folder instead, and `keptFiles` and `keptBytes` say what moved.
+   * `mounts` (`mounted-folders-stay.md`) says why some of them stay: that
+   * answer is not final, so the home asks again.
    */
   "inf:session:clean-files": {
     effect: "change",
@@ -1307,6 +1324,7 @@ export const workOrders = {
       bytes: z.number().nonnegative(),
       keptFiles: z.array(z.string()).optional(),
       keptBytes: z.number().nonnegative().optional(),
+      mounts: unremovedMountsSchema.optional(),
     }),
   },
   /**

@@ -18,7 +18,8 @@ import type { EndedDrafts } from "./cardDrafts";
 import type { CardEvidence } from "./cardEvidence";
 import type { CardService } from "./cardService";
 import type { CardStage } from "./cardStage";
-import type { AnswerClose } from "./keepsOpen";
+import type { CarriedPicks } from "./carriedPicks";
+import type { AnswerClose, NewerMessages } from "./keepsOpen";
 import type { ReworkVerdict } from "./reworkHold";
 import type { MergeBehind, SettleFactsTarget } from "./settleCardFacts";
 
@@ -52,9 +53,11 @@ export type CardServiceHost = {
   cardStore: CardStore;
   /** Reads the card search off this thread; absent, `cardStore` reads it here. */
   cardSlices?: CardSliceRead | undefined;
+  /** A reply saved the task's plan to the backlog; its crewmate's own turn is left to end. */
+  planSaved?(taskId: string): void;
   /** A card placed, revised or gone on a task: the ladder's captain gate follows. */
   syncCaptainGate(taskId: string, now: number): void;
-  /** An answer task closes on its card's resolution (Task B), unless another card on it still asks. */
+  /** An answer task closes on its card's resolution (Task B), unless something on it still asks (`CardService.holdingAnswer`). */
   closeAnsweredTask(
     card: Card,
     resolved: CardResolved,
@@ -62,6 +65,8 @@ export type CardServiceHost = {
     /** What else the captain's choice carried, for the first mate's closing notice. */
     carried?: ChoiceCarriedRecord,
   ): AnswerClose;
+  /** The messages an answer task stays open for past its answer (`messageHoldingAnswer`). Absent, none does. */
+  newerMessages?: NewerMessages;
   /** The fact strip a settle card carries (an HTML fragment), as much of it as the card takes. */
   settleFacts(taskId: string, part: TaskFactsPart, target?: SettleFactsTarget): string | undefined;
   /** Someone else's pull request a card is about, for the mark in its head (`SettleFacts.theirMark`). */
@@ -96,9 +101,10 @@ export type CardServiceHost = {
   /**
    * What keeps a reworked merge card in its close-out wait (INF-6241,
    * `reworkHold`), or undefined when it returns as every card does. Read
-   * from typed facts, never the card's words.
+   * from typed facts, never the card's words. `waitedAt` is the last
+   * verdict's own.
    */
-  reworkHold?(card: Card): ReworkVerdict | undefined;
+  reworkHold?(card: Card, waitedAt?: number): ReworkVerdict | undefined;
   /**
    * Whether a card the Critique or Advise press sent away still waits for its
    * critique or advice (`secondReadHolds` in `critiqueHold.ts`); `closeOut` says its
@@ -195,6 +201,8 @@ export type CardStack = {
   cards: Map<string, Card>;
   stage: CardStage;
   evidence: CardEvidence;
+  /** The picks an ended card left for a new one that asks the same. */
+  carried: CarriedPicks;
   shown(id: string): Card | undefined;
   snapshot(): Card[];
   addMessage: CardService["addMessage"];

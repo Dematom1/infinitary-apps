@@ -236,6 +236,11 @@ A plan can leave out a model its account lists, so the first mate's own model, t
 While a lane holds guidance a turn would serve, due or last tried within the last 15 minutes or waiting out its backoff, the idle ladder reads the task as moving (`docs/report-sort.md`, "The idle ladder").
 A notice alone, or a row the sweep left past that bound, does not count: it would hide idle work for as long as it stayed.
 The inbox sweep keeps an unfinished task's lane when its saved conversation is absent or its recorded activity is not yet resumable; neither fact makes the task gone.
+Several deliveries can wait for one conversation to reopen,
+such as a message and the sweep after a restart:
+the first one starts the turn,
+and the rows of any other go back unspent for that turn or the next (`CrewTurns.runTurn`),
+so a session is never handed a second prompt.
 A newly due wake, including an observed prerequisite merge, cannot send that task's older escalated guidance to orphan cleanup.
 
 ## The same refusal on one account
@@ -605,6 +610,11 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
 
 - **Held before delivery, on one predicate.**
   A task lane is held while a typed cut-off stands on its account (`AccountHolds.cutOffHolds` in `src/core/orchestrator/idleAccountHolds.ts`, over `AccountVault.cutOff`): a refusal, a lost sign-in, or a spent allowance until the vault clears it at its reset.
+  It is held the same way while the account is paused,
+  or its reading says its allowance is used up with Keep going on credits off,
+  before any request is refused (`docs/quota.md`,
+  "An account that takes no turn");
+  a running turn then stops at its next safe point.
   The wakes below read the same predicate, so a lane is held exactly when the first mate has been told.
   A held lane is not attempted at all - no attempt spent, no backoff advanced, no session resumed.
   Every path that delivers a lane checks it: the idle boundary, the tick's sweep, a steer (which answers `recorded-held`: kept, goes out when the account answers again, and the first mate will hear it; a captain reply's card thread says so in its waiting line, `docs/card-threads.md`), a job's result, and a resume.
@@ -617,7 +627,16 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   A task whose crewmate runs on a computer that runs work is held while that computer is out of reach or back and not yet caught up (`CrewFacts.outOfReach`, read inside the same `laneHeld`), on every path above; a steer to its running turn answers `recorded-held` too, and goes into that turn once it is back (`docs/helper.md`, "The home's side").
   The boot's `resetInFlight` leaves such a task's in-flight rows in flight, because its turn went on there; once that computer is back and caught up, a row no turn there took goes back on the lane.
 - **A kept steer names its hold.**
-  A lane is held for one of several reasons: a cut-off on its account, its computer out of reach, an update, a move to another computer, a hand-over of files still crossing, or a cost limit on it or a task above it (`docs/usage.md`, "The cost limit").
+  A lane is held for one of several reasons:
+  a cut-off on its account,
+  its account paused,
+  its account's allowance used up,
+  its computer out of reach,
+  an update,
+  a move to another computer,
+  a hand-over of files still crossing,
+  or a cost limit on it or a task above it (`docs/usage.md`,
+  "The cost limit").
   `CrewFacts.laneHold` names which one, and `laneHeld` is only whether it names any.
   A first mate steer that answers `recorded-held` says that hold (`heldSteerText`), and for a cost limit the task it stands on and the card whose answer releases it, so a spending limit is never reported as an account that is not answering.
 - **A task on another computer is held by that computer's own account.**
@@ -648,7 +667,12 @@ The cut-off contract on crew lanes (W1 S8; `docs/quota.md`, "Typed cut-offs"): a
   Each writes one `sort` row per task it names, with its facts (`rule:provider-cut-off`, `rule:provider-back`).
   A hold on one model goes out the same way, once per held model, with `model` in both wakes' facts and the model beside the account in their once-names (`<account>#<model>`), naming only the tasks on that model; its end - at its reset, or when a reading shows usage credits again - makes those lanes' kept rows due and delivers them.
 - **When it runs.**
-  On every tick, when a turn records a cut-off, when the vault records or clears one (`AccountVault.onCutOffChange`), and when a computer that runs work says anything new of its sign-ins (`DeviceSignIns`), so a held lane goes on the moment a fact changes rather than at the next tick.
+  On every tick,
+  when a turn records a cut-off,
+  when the vault records or clears one or an account is paused or resumed (`AccountVault.onCutOffChange`),
+  when an account's switches or reading change (`CrewSupervisor.reconcileCutOffs`),
+  and when a computer that runs work says anything new of its sign-ins (`DeviceSignIns`),
+  so a held lane goes on the moment a fact changes rather than at the next tick.
 - **Nothing moves a crewmate to another model on its own.**
   The first mate decides any re-routing with its own tools:
   a follow-up on another model for a refused or lost sign-in,
@@ -745,7 +769,16 @@ A review's findings verdict is a fifth (`docs/delivery-rigor.md`): it takes back
 ## The wake envelope
 
 The primitives review's P3 (captain-approved 2026-09-26): a wake carries typed facts and the ways out, and is rendered to prose once, where it is served.
-The inbox row is the envelope `{v, origin, ref, facts, ways?, text?}`: `origin` and `ref` are the existing columns (the origin is the wake's kind for the reader), and the `payload` column holds `{v, facts, ways}` for a wake whose family has moved onto typed facts, or `{v, text}` for prose (`src/core/orchestrator/wakes.ts`, whose `WAKE_WORDS` gathers each family file's words, such as `idleWakes.ts`; the store's side is `InboxStore`).
+The inbox row is the envelope `{v, origin, ref, facts, ways?, text?}`:
+`origin` and `ref` are the existing columns (the origin is the wake's kind for the reader;
+on a task's lane it is empty,
+except that the first mate's own message says so,
+`InboxRow.fromFirstmate`),
+and the `payload` column holds `{v, facts, ways}` for a wake whose family has moved onto typed facts,
+or `{v, text}` for prose (`src/core/orchestrator/wakes.ts`,
+whose `WAKE_WORDS` gathers each family file's words,
+such as `idleWakes.ts`;
+the store's side is `InboxStore`).
 
 - **One renderer.**
   `renderWake` turns an envelope into its prose, and nothing else composes a wake's sentence: the one drain (`drainWakes`, which the first mate's `servedTurn` frames row by row and a crewmate's lane joins with `laneText`), the steer path's live steer, and the whose-turn ledger row, whose text the replay scorer matches against the served turn.
@@ -1020,9 +1053,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   a priority notice's,
   `docs/report-sort.md`,
   "The priority notice",
-  or the turn that hears only a short story command's end,
+  or the turn that hears only a change story command's end,
   `docs/forge.md`,
-  "The short story"),
+  "The change story"),
   which is its session's closing words (`turn_closed`:
   on Claude,
   the client's final assistant text,

@@ -23,7 +23,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | account | konto | |
 | action (an integration action) | działanie | |
 | administrative template (Windows) | szablon administracyjny | Windows' own Polish word; the Group Policy editor's folder is „Szablony administracyjne”. |
-| administrator password | Hasło administratora | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Hasło administratora | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | porada | The Advise button: "Doradź". |
 | adviser (the model an Advise press asks) | doradca | On its finding card's Advice block. |
 | agent plugins | wtyczki agenta | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
@@ -79,6 +79,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | claim (recorded claim) | twierdzenie | "Zapisane twierdzenie" |
 | clipboard | schowek | Where Copy value puts a secret's value. |
 | clone | sklonować | "Sklonowano", never "skopiowano". |
+| cloud sandbox (a provider's, where a task's commands run) | piaskownica w chmurze | Feminine, plural "piaskownice w chmurze". |
 | code host (where a project's repositories live, such as GitHub) | hosting kodu | Masculine; matches "hosting projektu". |
 | code owners | właściciele kodu | The project's own reviewers for a path, as GitHub names them. |
 | collection | kolekcja | |
@@ -99,6 +100,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | crew labels (the words under each crewmate in the crew animation) | podpisy załogi | Kept apart from "etykieta", a tag; "Co pokazuje podpis każdego członka załogi". |
 | Crew use (a secret's label for Always allowed or Asks you) | Użycie przez załogę | |
 | crewmate | członek załogi | Masculine, plural "członkowie załogi"; "załogant" is sailing slang. |
+| critic (the model a Critique press asks) | krytyk | On its plan card's Critique block. |
 | critique (a plan's) | krytyka |  |
 | custom API | własne API | A connection to a model server the person adds; "Dodaj własne API". |
 | decision / note (card kinds) | decyzja / notatka | |
@@ -206,6 +208,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Models board | Tablica modeli | The board of models under Inteligencja in Settings. |
 | Most added (an order of Community's Find) | Najczęściej dodawane | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | zamontowanie | "limit zamontowań" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | zamontowany | A disk or folder attached inside another folder. |
 | move (a task or a project to another computer) | przeniesienie / przenieść | |
 | Move to a computer (the button on a task's record) | Przenieś na komputer | Opens the picker beside Przenieś na; its confirm button is Przenieś. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Przenieś bez tego | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
@@ -354,6 +357,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | waiting on others (sub-line under Working) | czeka na innych | |
 | Waiting on you (board lane) | Czeka na ciebie | |
 | watch (on a crewmate's change while its checks run) | obserwowanie, obserwować | "Obserwowanie kończy się". |
+| web address (where a browser opens the first mate) | adres internetowy | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | wyszukiwanie w sieci | Exa Free keeps its own name. |
 | Website sign-ins | Logowania na stronach | |
 | where the project lives | gdzie znajduje się projekt | "tam, gdzie znajduje się projekt". |

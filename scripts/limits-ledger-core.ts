@@ -12,11 +12,12 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   // The approved plan for what an adviser concluded (docs/delivery-rigor.md,
-  // "Advising on review findings"): the reason is in view, at most 30 words.
+  // "Advising on review findings"): the reason is in view, at most 30 words. A
+  // critic's finding on a plan card keeps the same length.
   "src/core/orchestrator/outcomeBlock.ts": {
     REASON_WORDS_MAX: {
       rests: "consent",
-      way: "an adviser's longer reason shows its first sentence on the card, and the rest opens under Why, and what it checked",
+      way: "an adviser's longer reason, or a critic's longer finding, shows its first sentence on the card, and the rest opens in the block's fold",
     },
   },
   // A folder read macOS holds for a person's answer on a Mac nobody sits at may
@@ -148,6 +149,11 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "an answer past 2 MiB is read as a failed request, which Settings shows as Google not answering; the person checks again later",
     ),
   },
+  "src/core/call/openAiVoiceKey.ts": {
+    MAX_REPLY_BYTES: physical(
+      "an answer past 2 MiB is read as OpenAI not answering, which refuses no key; the voices stay pickable and a call opens with the key",
+    ),
+  },
   // INF-11689's approved plan, part 1: a picture follows "up to 5 named reference pictures".
   "src/core/image/pictureFiles.ts": {
     MAX_REFERENCES: {
@@ -189,6 +195,9 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/placed/diskWarning.ts": {
     ONSET_DIAGNOSIS_LIMIT: record("tell the first warning even if a volume stops returning diagnosis"),
     MAX_SAMPLE_GAP: record("a gap longer than ordinary fresh resource observations restarts the confirmed quiet stretch"),
+  },
+  "src/core/placed/taskSpace.ts": {
+    TASK_SPACE_LIMIT_MS: physical("stop measuring tasks' folders on a slow disk; the tasks measured so far are named and the rest counted as unmeasured"),
   },
   "src/core/placed/diskVolumes.ts": {
     VOLUME_PROVEN_LIMIT: physical("bound the threads blocked volumes can hold; one thread reads each volume"),
@@ -371,6 +380,13 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       way: "the client stops the command; the crewmate starts it again with a fresh limit",
     },
   },
+  // A gateway's refusal is one sentence in a row, a card and a feed line; a
+  // web page answered in its place would fill them.
+  "src/core/claude/claudeGateway.ts": {
+    GATEWAY_SAID_LIMIT: physical(
+      "the gateway's words are cut there wherever the refusal is told; the failed turn's record keeps them whole",
+    ),
+  },
   "src/core/claude/claudeRollingSession.ts": {
     DISPOSE_LIMIT_MS: physical(
       "a client that has not gone by then is stopped outright, so a quit goes on; a background task whose end it never said is told as one the app does not know the end of, with where its output is",
@@ -418,6 +434,9 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/core/connection/outbox.ts": {
+    CLICK_ANSWER_MAX_BYTES: physical(
+      "a longer answer to a click waits for the frame already being sent, as every other answer does, and still arrives whole",
+    ),
     // Holds the longest order PACKAGE_ORDER_PASSWORD_MAX allows, each character written as six bytes.
     SECRET_ORDER_MAX_BYTES: physical(
       "a longer credential order is refused before it is written, and the update says it could not update",
@@ -581,10 +600,14 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_PAGES: physical("listing says some were not read; a pasted link or workspace/name is looked up"),
   },
   "src/core/forge/providers/github/githubForge.ts": {
-    MAX_RULE_PAGES: physical("refused in words: more rules than the app reads; no way past it"),
     MAX_CHECK_PAGES: physical("one pending item stands for the rest; never reads green, no way past"),
-    MAX_LISTED_PROJECTS: physical("listing says newest only; an exact owner/name is looked up directly"),
     MAX_PULL_FILE_PAGES: physical("GitHub lists no more; who the click asks reads unknown, never no one"),
+  },
+  "src/core/forge/providers/github/mergeRules.ts": {
+    MAX_RULE_PAGES: physical("refused in words: more rules than the app reads; no way past it"),
+  },
+  "src/core/forge/providers/github/projects.ts": {
+    MAX_LISTED_PROJECTS: physical("listing says newest only; an exact owner/name is looked up directly"),
   },
   "src/core/forge/providers/gitlab/attachments.ts": {
     RESPONSE_LIMIT: physical("upload said uncertain; a deliberate retry after the orphan is checked"),
@@ -754,6 +777,16 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       rests: "consent",
       way: "the rest are counted as more, stay due and come on the next beat; each task's record holds them (tasks by key); raise the number in a change that says why",
     },
+  },
+  // A long task's messages can pass what one turn's context holds beside its brief
+  // (docs/delivery-rigor.md, "What a new conversation is told again").
+  "src/core/orchestrator/restartTold.ts": {
+    TOLD_WHOLE_MAX: physical(
+      "a message past it is cut to its opening, never left out; the turn says so and names the read of the task record that gives it whole",
+    ),
+    TOLD_CUT_MAX: physical(
+      "the cut message gives its whole length and time, for the read of the task record that gives it whole",
+    ),
   },
   "src/core/orchestrator/scheduleTimes.ts": {
     MISSED_COUNT_CAP: physical("none in practice: a longer gap reads as 10,000 missed"),
@@ -1115,6 +1148,11 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/workspace/worktreeSeeds.ts": {
     MAX_IDLE_AGE_MS: physical(
       "the kept checkout is retired; the next new copy of that project checks it out again",
+    ),
+  },
+  "src/core/listings/ownCopy.ts": {
+    CHANGE_WORDS_MAX: physical(
+      "a line of what changed keeps the first 240 characters of a task's headline or a commit's first line; the task or the commit the line opens holds the whole",
     ),
   },
   "src/core/listings/shareGitHub.ts": {

@@ -104,6 +104,8 @@ export type EmittedAction = {
   critique?: true;
   /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
   advise?: true;
+  /** The approval of a plan that files builds; the host's own, never declared. */
+  builds?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -250,7 +252,10 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique" | "advise"> & {
+export type DeclaredAction = Omit<
+  EmittedAction,
+  "label" | "care" | "critique" | "advise" | "builds"
+> & {
   label?: string;
 };
 
@@ -440,9 +445,10 @@ export type CrewmateToolDelegate = {
   /**
    * Its prompt names the crewmate's guides and leaves their text to the
    * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
-   * whole and the command is not bound.
+   * whole and the command is not bound. `"builder"` answers them for a
+   * builder, whose short prompt leaves more to them (`builderText.ts`).
    */
-  guides?: true;
+  guides?: true | "builder";
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**
@@ -801,7 +807,12 @@ export type BoundTool<N extends string = string, T extends TObject = TObject> = 
   label: string;
   description: string;
   parameters: T;
-  /** Host-only field constraints must leave fields added by tool wrappers intact. */
+  /**
+   * Fields the argument check reads and the served schema leaves as it is: a
+   * host-only constraint on a served field, or a retired field that work begun
+   * before still sends, which no schema, help or template names. A constraint
+   * must leave fields added by tool wrappers intact.
+   */
   validationFields?: TObject["properties"];
   run: ToolRun;
   /**
@@ -956,6 +967,7 @@ export function crewmateTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   bind: (
     delegate: CrewmateToolDelegate,
   ) => ((params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>) | undefined;

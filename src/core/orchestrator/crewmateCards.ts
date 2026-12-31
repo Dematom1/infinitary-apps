@@ -63,6 +63,7 @@ import type { MergeReceipt } from "../storage/decisionStore";
 import type { CardRefusal, CompletionOffer, TaskRecord } from "../storage/taskRecords";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { recordValidation as checkValidationTransition } from "../tasks/liveValidation";
+import type { PlanBranches } from "../tasks/planChain";
 import { TaskService } from "../tasks/taskService";
 import { followBase } from "./baseFollow";
 import { CardBrowserActions } from "./cardBrowserActions";
@@ -103,8 +104,10 @@ import type { SettleOwners } from "./settleOwners";
 import { contributionStatusLine } from "./settleWords";
 import { seenBefore, sinceSeenNotice, sinceSeenSection } from "./sinceSeen";
 import { stepsMomentUnsaidWake } from "./startWakes";
+import { checkPlanBranches } from "./taskInto";
 import {
   leftOutNotice,
+  refuseDroppedRequest,
   refuseValidationBinding,
   stackAsks,
   type ValidationBinding,
@@ -611,13 +614,22 @@ export class CrewmateCards {
     checkedHead?: string,
     presentationChecked?: { revision: number; head: string },
     drawnShare?: string,
+    branches?: PlanBranches,
     trained?: true,
   ): string | Promise<string> {
     const share = drawnShare === undefined ? this.shareAsked(task.id, input.actions) : undefined;
     if (share)
       // Its files are read off the card's own turn, then the card comes back here with them drawn.
       return shareStrip(share).then((drawn) =>
-        this.addCrewmateCard(task, input, checkedHead, presentationChecked, drawn, trained),
+        this.addCrewmateCard(
+          task,
+          input,
+          checkedHead,
+          presentationChecked,
+          drawn,
+          branches,
+          trained,
+        ),
       );
     // An explicit review has no saved story to carry the line (`completionPresentation`), so it
     // is read here, once, before the card is drawn.
@@ -637,6 +649,7 @@ export class CrewmateCards {
             checkedHead,
             presentationChecked,
             drawnShare,
+            branches,
             true,
           ),
         );
@@ -778,6 +791,7 @@ export class CrewmateCards {
       );
     }
     const before = this.options.tasks.get(task.id);
+    refuseDroppedRequest(before, input.id ? crewmateCardId(task.id, input.id) : undefined, input);
     const reviewedMerge = before?.delivery?.reviewVerdict === "pass" && mergesOwn(input.actions);
     if (!checkedHead && (input.validationDecision || reviewedMerge)) {
       // INF-994: a validation question is kept at every rigor level, and a
@@ -832,7 +846,15 @@ export class CrewmateCards {
           );
         }
         this.options.tasks.delivery.recordChangeEvidence(task.id, { validationHead: head });
-        return this.addCrewmateCard(task, input, head, presentationChecked, drawnShare);
+        return this.addCrewmateCard(
+          task,
+          input,
+          head,
+          presentationChecked,
+          drawnShare,
+          branches,
+          trained,
+        );
       });
     }
     // The task's holds speak before the card's shape: a card the task
@@ -884,6 +906,22 @@ export class CrewmateCards {
       stepsAtMerge,
       !this.takesChange(task.id, STEP_MOMENT),
     );
+    const namesBranch = input.planParts?.some((part) => part.into);
+    if (namesBranch && !branches)
+      // Read where each project lives off the card's own turn, then the card comes back here with them.
+      return checkPlanBranches(this.options, task.id, input.planParts ?? []).then((checked) => {
+        if ("refused" in checked)
+          throw new CardRefusedError(`Card refused: ${checked.refused}`, "shape", checked.refused);
+        return this.addCrewmateCard(
+          task,
+          input,
+          checkedHead,
+          presentationChecked,
+          drawnShare,
+          checked,
+          trained,
+        );
+      });
     checkStepsNow(input.requiredActions ?? [], input.stepsNow ?? [], {
       merges: stepsAtMerge,
       parts: input.planParts ?? [],
@@ -1036,6 +1074,7 @@ export class CrewmateCards {
       { ...input, body: shown.body },
       merges,
       this.isAnswerTask(task.id),
+      branches,
     );
     const card =
       strip || summary || body !== shown.body
@@ -1104,16 +1143,18 @@ export class CrewmateCards {
             body: `${card.body}${saidMark(reason, "p", 'class="inf-muted" style="margin-top: var(--space-4)"')}`,
           }
         : card;
+      const cardId = input.id ? crewmateCardId(task.id, input.id) : undefined;
       const id = this.host.cards.emitCrewmateCard(
         task.id,
         withReviewAdvice(
           this.options.tasks,
           task.id,
-          input.id ? crewmateCardId(task.id, input.id) : undefined,
+          cardId,
           input,
           withPlanCritique(
             this.options.tasks,
             task.id,
+            cardId,
             input,
             risk ? { ...withReason, risk } : withReason,
           ),

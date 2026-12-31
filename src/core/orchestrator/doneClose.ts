@@ -24,7 +24,7 @@ import { cardEmitter } from "./cardEmit";
 import type { DeclaredCloses } from "./declaredCloses";
 import { gateOwnerWords } from "./gateOwner";
 import { asksOnlyPages, waitingPages } from "./integrationAsks";
-import { cardAskingCaptain } from "./keepsOpen";
+import { cardAskingCaptain, worksPastTurn } from "./keepsOpen";
 import { ownPullNumbers, ownWork } from "./reviewCopy";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -471,8 +471,7 @@ export class DoneClose {
     if (record.status === "open") return undefined;
     if (
       this.crewmateWorking(record) ||
-      this.host.hasRunningJobs?.(record.id) ||
-      record.delivery?.checkBack
+      worksPastTurn(record, (id) => this.host.hasRunningJobs?.(id) === true)
     )
       return "its crewmate is still working; wait for its report.";
     // Guidance still queued for the crewmate is work it has not done; work
@@ -852,6 +851,22 @@ export class DoneClose {
       ok: true,
       text: `Closed ${handle} as ${close.reason}${words ? " on the captain's word" : ""}.${factLine}`,
     };
+  }
+
+  /** A saved plan whose parts were filed on the captain's words, answered as their own approval leaves one. */
+  async closeApprovedPlan(planId: string): Promise<void> {
+    const record = this.host.resolveTaskRef(planId, "task_id");
+    await this.closing.closeTask(
+      planId,
+      this.reasonOf(record, "answered", undefined, {
+        facts: [],
+        ownOpen: [],
+        merged: undefined,
+        work: undefined,
+        held: undefined,
+      }),
+      { recordBeforeStop: true },
+    );
   }
 
   /** The close reason and its text for a why that is not carried on or merged. */

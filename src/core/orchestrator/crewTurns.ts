@@ -29,6 +29,7 @@ import { installSaid } from "../workspace/installText";
 import { syncTaskClone } from "../workspace/taskClone";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import { AccountRefusals } from "./accountRefusals";
+import { AccountTurnStops } from "./accountTurnStops";
 import { takeAppReport } from "./appTakenReports";
 import { computerOfTask, openTasksOn, tellConnectionBack } from "./crewConnection";
 import type { CrewCore } from "./crewCore";
@@ -45,6 +46,7 @@ import { updatePauseLine } from "./crewUpdates";
 import { HeldWords } from "./heldWords";
 import { type BriefPart, briefText } from "./intentBrief";
 import { checkBackAskOnce } from "./jobWakes";
+import { noteQuestionsRead } from "./keepsOpen";
 import { outageFailedWake, type SameComputer } from "./outageWakes";
 import { commitLiveTurn } from "./personalCommit";
 import { dropOlderNotices, isPriorityNotice } from "./priorityNotice";
@@ -114,12 +116,19 @@ export class CrewTurns {
   private readonly renewals: CrewRenewals;
   private readonly serving: CrewServing;
   private readonly lane: CrewLane;
+  /** The running turns on an account that takes none (docs/quota.md, "An account that takes no turn"). */
+  readonly accountStops: AccountTurnStops;
 
   constructor(private readonly core: CrewCore) {
     this.sorting = new ReportSorting(core);
     this.renewals = new CrewRenewals(core);
     this.serving = new CrewServing(core);
     this.lane = new CrewLane(core, this.renewals);
+    this.accountStops = new AccountTurnStops({
+      inbox: core.options.inbox,
+      runtimes: () => core.tasks.values(),
+      stopped: (taskId) => core.facts.accountStopped(taskId),
+    });
   }
 
   /**
@@ -211,6 +220,13 @@ export class CrewTurns {
     images?: TurnImage[],
     options: { announce?: boolean; rows?: readonly InboxRow[]; lead?: string } = {},
   ): Promise<void> {
+    // Deliveries that waited for one reopened conversation each come here once it opens, and a
+    // client can go on by itself as it opens. A session refuses a second prompt, which would close
+    // the task as failed: these rows go back unspent, for the running turn or the one after it.
+    if (task.turn.running) {
+      this.core.options.inbox.reparkUndelivered(inboxIds);
+      return;
+    }
     // Use on (docs/subscriptions-tab.md) now leaves the project out of this account, or the crew's
     // approval mode its backend (`approvalLeftOut`): no turn; its rows go back unspent and the
     // lane's reopen binds an allowed account or model, or waits (`openResumed`).
@@ -339,6 +355,9 @@ export class CrewTurns {
         if (!task.turn.pause) task.turn.hold({});
         throw new StoppedBeforeStartError();
       }
+      // Preparing the turn can take minutes (an install, a review's refresh): what began to hold
+      // it meanwhile found no request to stop.
+      if (this.accountStops.stopsBeforeStart(task)) throw new StoppedBeforeStartError();
       // Held once the session reads this input (`heardDirections`).
       const conversation = task.session?.sessionId;
       if (conversation)
@@ -780,6 +799,8 @@ export class CrewTurns {
     this.beginTurn(task, inboxIds, true);
     // Its computer is being updated: the turn it began there stops too.
     this.core.updates.turnBegan(task);
+    // So does one its client began by itself on an account that takes none.
+    this.accountStops.checkTurn(task);
   }
 
   /**
@@ -1112,7 +1133,7 @@ export class CrewTurns {
           task.id,
           task.session?.sessionId,
           inFlight,
-          task.heardRows ?? new Set(),
+          task.heardRows ?? new Map(),
         );
         // A spent allowance is not asked again before its reset.
         released = this.core.options.inbox.holds.releaseAfterProviderFailure(
@@ -1241,8 +1262,14 @@ export class CrewTurns {
     // A lane stuck in those words is not told either: that task's wake named it.
     const stuckToldElsewhere = toldForAccount && accountRefusal.teller !== task.id;
     // A paused turn that reported needs no carrying on: its report stands.
-    // Nor does one its model never took: its own rows carry it.
-    if (paused?.row !== undefined && (report || paused.unstarted))
+    // Nor does one its model never took whose own rows carry it, which a new conversation's
+    // reason alone does not: it rides a turn and starts none (`CrewFacts.served`).
+    const rowsCarryOn =
+      paused?.unstarted === true &&
+      inFlight.some(
+        (id) => this.core.options.inbox.get(id)?.facts?.kind !== "conversation-restart",
+      );
+    if (paused?.row !== undefined && (report || rowsCarryOn))
       this.core.options.inbox.withdraw([paused.row]);
     task.turn.rest();
     this.turnOver(task.id);
@@ -1325,6 +1352,8 @@ export class CrewTurns {
     const missing = tasks.together(() => {
       const reportEventId = recordEnd();
       let noted: number[] = [];
+      if (!providerError && !cutByUpdate && !cut)
+        noteQuestionsRead(this.core, task.id, consumed, paused !== undefined && !report);
       if (!providerError && !cutByUpdate && !cut && consumed.length) {
         // The ordered remote event lane supplies the same completed-turn
         // boundary. An interrupted, paused or failed turn proves no miss.
@@ -1492,9 +1521,9 @@ export class CrewTurns {
         type: "firstmate_note",
         text: `Task ${task.title} interrupted: it can still be told what to do`,
       });
-    } else if (paused?.cost && !report) {
-      // Its cost limit stopped it: the hold's card already asks the
-      // captain, and the lane carries it on once they answer.
+    } else if (paused?.held && !report) {
+      // Its cost limit or its account stopped it: that hold's card, wake
+      // and feed line already say so, and the lane carries it on once it ends.
     } else if (paused?.notOpen && !report) {
       // Its conversation did not open there again, or its computer waits for
       // its person's yes: the let-go, the wait for a model or the task's
@@ -1670,6 +1699,10 @@ export class CrewTurns {
 
   modelName(model: { provider: string; id: string }): string {
     return this.serving.modelName(model);
+  }
+
+  reviseGatewayCards(): void {
+    this.serving.reviseGatewayCards();
   }
 
   recordServedModel(...args: Parameters<CrewServing["recordServedModel"]>): void {

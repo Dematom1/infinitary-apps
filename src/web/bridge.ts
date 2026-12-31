@@ -167,6 +167,7 @@ async function start(): Promise<void> {
   let linkBack = 0;
   let welcomes = 0;
   let controlOff = false;
+  let behind = false;
   const thisMac = () =>
     browserThisMac({
       browserId,
@@ -178,6 +179,7 @@ async function start(): Promise<void> {
       heardAt,
       caughtUp,
       linkBack,
+      behind,
       signIn: pages.waiting(),
     });
   const blocked = (url: string) => void showBlockedPage(url);
@@ -203,6 +205,7 @@ async function start(): Promise<void> {
       if (PAGE_PUSHES.has(channel as never)) return pages.heard(channel, payload, replayed);
       if (channel === "inf:browser:frame") return watches.show(payload);
       if (channel === "inf:call:live") return calls.heard(payload);
+      if (channel === "inf:call:now") calls.heardNow(payload);
       if (channel !== WINDOW_ASK_LIVE) {
         if (!replayedPointing(channel, payload, replayed)) push(channel, payload);
         return;
@@ -234,6 +237,10 @@ async function start(): Promise<void> {
       watches.again();
       presence.connected();
       notifications.connected();
+    },
+    onBehind: (now) => {
+      behind = now;
+      push("inf:devices:this-mac", thisMac());
     },
     onDropped: () => calls.dropped(),
     onEnding: (ending) => {

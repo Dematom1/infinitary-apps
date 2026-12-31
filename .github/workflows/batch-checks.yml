@@ -647,7 +647,9 @@ jobs:
     # to the PC's Linux places, leaving GitHub's Linux machines to the
     # batch's checks (docs/public-ci.md, "The project's own Linux jobs").
     # Only this project's own batch branches reach this file.
-    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').watch || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    # Merge batch #3739 takes GitHub's machine: the PC was away, and a watch
+    # that never starts keeps the batch's checks pending.
+    runs-on: ${{ (github.event.pull_request.number == 3739 && 'ubuntu-24.04') || fromJSON(vars.LINUX_QUEUES || '{}').watch || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     outputs:
       stop: ${{ steps.watch.outputs.stop }}
@@ -661,7 +663,9 @@ jobs:
         timeout-minutes: 5
         with: &watch-checkout
           ref: ${{ inputs.head }}
-          sparse-checkout: scripts/batch-stop.mjs
+          sparse-checkout: |
+            scripts/batch-stop.mjs
+            scripts/github-patience.mjs
           sparse-checkout-cone-mode: false
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
@@ -673,12 +677,18 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         timeout-minutes: 5
         with: *watch-checkout
+      # It reads a rerun's jobs, which GitHub refuses a hundred at a time, in
+      # shorter pages. It waits out no other refusal: it reads the run again
+      # half a minute later anyway, and a wait on one failed confirm's log
+      # would keep it from seeing the code checks fail.
       - id: watch
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           script: |
             const {pathToFileURL} = require('node:url');
             core.setOutput('attempt', process.env.GITHUB_RUN_ATTEMPT);
+            const {readJobsInShorterPages} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
+            readJobsInShorterPages(github, {log: core.info});
             const {watch} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/batch-stop.mjs`).href);
             await watch({github, context, core});
 

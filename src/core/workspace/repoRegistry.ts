@@ -12,6 +12,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { batchBranchName, keptBatchBranchName } from "@shared/batchBranchName";
 import {
   type BatchAsks,
   type BatchRecord,
@@ -19,6 +20,7 @@ import {
   batchRecordSchema,
   normalizeBatchRecord,
 } from "@shared/batches";
+import { type BatchNames, batchNamesSchema } from "@shared/batchNames";
 import {
   type ContributionRoute,
   contributionOriginMatches,
@@ -72,6 +74,7 @@ import type { AppDatabase } from "../storage/db";
 import { joinableProject, type ProjectRecord, ProjectStore } from "../storage/projectStore";
 import type { SettingsStore } from "../storage/settingsStore";
 import { prepared } from "../storage/statements";
+import { batchBranchNameRefusal, batchBranchRefusal } from "./batchBranchCheck";
 import { branchWhereProjectLives } from "./branchWhereProjectLives";
 import { cloneProject } from "./clone";
 import { writeFirstCommit } from "./firstCommit";
@@ -222,9 +225,10 @@ export class RepoRegistry {
   private readonly costLimits: CostLimitStore;
   private readonly accounts: RepoAccounts;
   private readonly arrivals = new FolderArrivals();
+  private taskBranches: (repoId: string) => readonly string[] = () => [];
   /** Who hears a project's Runs on change (`onRunsOn`). */
   private readonly runsOnListeners = new Set<(repo: RepoView) => void>();
-  /** Who hears a project renamed or removed (`onNames`). */
+  /** Who hears a project renamed, removed or changed by a move (`onNames`). */
   private readonly nameListeners = new Set<() => void>();
   private readonly addressListeners = new Set<(former: RepoView, origin: string | null) => void>();
   /** Who hears a project's line of approved changes or its open batch change (`onBatch`). */
@@ -390,6 +394,14 @@ export class RepoRegistry {
    */
   knowForgeAccounts(accounts: (host: string) => readonly string[]): void {
     this.accounts.know(accounts);
+  }
+
+  /**
+   * The branches of a project's tasks that are not closed, by its id: the task store, once it is
+   * open. A batch branch name clashes with none of them (`checkDetails`).
+   */
+  knowTaskBranches(branches: (repoId: string) => readonly string[]): void {
+    this.taskBranches = branches;
   }
 
   list(): RepoView[] {
@@ -825,9 +837,12 @@ export class RepoRegistry {
    * (delivery rigor phase 3). Standard is the standing default. The personal
    * workspace takes no policy at all: it is
    * a workspace kind rather than a posture, so every patch on it is refused
-   * with one message.
+   * with one message. The batch branch name is `recordBatchNames`'s alone.
    */
-  configure(id: string, changes: RepoPolicyPatch): RepoView {
+  configure(
+    id: string,
+    changes: Omit<RepoPolicyPatch, "batchBranch" | "batchBranchRules">,
+  ): RepoView {
     const repo = this.checkConfigure(id, changes);
     const name = changes.name ?? repo.name;
     const path = changes.path === undefined ? repo.path : realpathSync(resolve(changes.path));
@@ -1005,6 +1020,9 @@ export class RepoRegistry {
       );
     if (changes.workingBranch && !workingBranchSchema.safeParse(changes.workingBranch).success)
       throw new Error(m.settingsProjectsWorkingBranchInvalid());
+    const batchBranch = keptBatchBranchName(changes.batchBranch ?? "");
+    const nameRefused = batchBranch && batchBranchNameRefusal(batchBranch);
+    if (nameRefused) throw new Error(nameRefused);
     const accountRefused =
       changes.forgeAccount &&
       this.accounts.refusal(
@@ -1068,7 +1086,7 @@ export class RepoRegistry {
     return repo;
   }
 
-  /** Also check git for a new folder, address or working branch; failure never clears a saved address. */
+  /** Also check git for a new folder, address, working branch or batch branch name; failure never clears a saved address. */
   async checkDetails(id: string, changes: RepoPolicyPatch): Promise<void> {
     // Before checkConfigure, which judges the deliveries against the host the
     // new address lives on, and configure, which stamps it.
@@ -1101,6 +1119,12 @@ export class RepoRegistry {
     if (branch && branch !== repo.workingBranch?.trim()) {
       const found = await branchWhereProjectLives(path, branch);
       if (!found) throw new Error(m.projectsWorkingBranchMissing({ branch }));
+    }
+    const name = keptBatchBranchName(changes.batchBranch ?? "");
+    if (name && name !== repo.batchBranch && name !== repo.batchNames?.wait?.name) {
+      const taskBranches = this.taskBranches(id);
+      const refused = await batchBranchRefusal({ name, path, taskBranches, record: repo.batch });
+      if (refused) throw new Error(refused);
     }
   }
 
@@ -1150,6 +1174,9 @@ export class RepoRegistry {
       !normalized.endedVersions?.length &&
       // A push under way is read back though its changes left the line meanwhile.
       !normalized.pushing &&
+      // A batch branch under the project's own name stays named until it is gone where the project
+      // lives: nothing else tells it from a teammate's.
+      !normalized.ownBranches?.length &&
       // The captain's pause holds with nothing in line, so the next approval waits too.
       !normalized.paused;
     const json = empty ? null : JSON.stringify(batchRecordSchema.parse(normalized));
@@ -1176,6 +1203,30 @@ export class RepoRegistry {
     if (json === (repo.batchAsks ? JSON.stringify(repo.batchAsks) : null)) return;
     // i18n-exempt: SQL, never shown
     this.db.prepare("UPDATE repos SET batch_asks_json = ? WHERE id = ?").run(json, id);
+    this.projection?.delete(id);
+    const next = this.get(id) as RepoView;
+    for (const listener of [...this.batchListeners]) listener(next);
+  }
+
+  /**
+   * The project's batch branch name in use with what waits and what is leaving (docs/forge.md,
+   * "A new name waits for the checks"), decided by `BatchNames` alone and saved as one, so no
+   * reader meets a name in use beside a wait it already ended. The batch listeners hear a change.
+   */
+  recordBatchNames(id: string, { inUse, wait, leaving }: { inUse: string } & BatchNames): void {
+    const repo = this.get(id);
+    if (!repo) return;
+    const names = { ...(wait ? { wait } : {}), ...(leaving?.length ? { leaving } : {}) };
+    const json = Object.keys(names).length ? JSON.stringify(batchNamesSchema.parse(names)) : null;
+    if (
+      inUse === batchBranchName(repo) &&
+      json === (repo.batchNames ? JSON.stringify(repo.batchNames) : null)
+    )
+      return;
+    this.db
+      // i18n-exempt: SQL, never shown
+      .prepare("UPDATE repos SET batch_branch = ?, batch_names_json = ? WHERE id = ?")
+      .run(keptBatchBranchName(inUse) ?? null, json, id);
     this.projection?.delete(id);
     const next = this.get(id) as RepoView;
     for (const listener of [...this.batchListeners]) listener(next);
@@ -1286,7 +1337,7 @@ export class RepoRegistry {
     };
   }
 
-  /** Hears a project renamed or removed, after it is written; answers its own unsubscribe. */
+  /** Hears a project renamed, removed or changed by a move, after it is written; answers its own unsubscribe. */
   onNames(listener: () => void): () => void {
     this.nameListeners.add(listener);
     return () => {
@@ -1294,7 +1345,11 @@ export class RepoRegistry {
     };
   }
 
-  private namesMoved(): void {
+  /**
+   * Tells `onNames` listeners. `applyMove` runs inside its caller's
+   * transaction, so that caller tells them once the write has committed.
+   */
+  namesMoved(): void {
     for (const listener of [...this.nameListeners]) listener();
   }
 

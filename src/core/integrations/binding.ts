@@ -1,3 +1,4 @@
+import type { IntegrationCloudView } from "@shared/cloudSandboxes";
 import type { ForgeSignInState } from "@shared/forges";
 import type {
   IntegrationAppChoice,
@@ -135,12 +136,18 @@ export type IntegrationActionSpec = {
  * finding 5). The full shape stays `show`'s. Read on the input side, so a
  * field with a default is not one a caller must give.
  */
-export function requiredInputs(spec: IntegrationActionSpec): string[] {
+function requiredInputs(spec: IntegrationActionSpec): string[] {
   const schema = spec.schema ?? spec.input.toJSONSchema({ io: "input" });
   const required = (schema as { required?: unknown }).required;
   return Array.isArray(required)
     ? required.filter((name): name is string => typeof name === "string")
     : [];
+}
+
+/** One action as a list names it: its rule, and the inputs it requires when it has any. */
+export function listedAction(spec: IntegrationActionSpec, rule: string): Record<string, unknown> {
+  const required = requiredInputs(spec);
+  return { name: spec.name, rule, ...(required.length > 0 ? { required } : {}) };
 }
 
 /**
@@ -285,6 +292,8 @@ export type IntegrationConnection = {
   outOfCredits?: true;
   /** A Discord row's bot, for Settings alone (`IntegrationView.discord`). */
   discord?: IntegrationDiscordView;
+  /** An account at a cloud sandbox provider, for Settings alone (`IntegrationView.cloud`). */
+  cloud?: IntegrationCloudView;
 };
 
 /** An action's answer: words for the caller, or a refusal that says why and what to do. */
@@ -560,10 +569,15 @@ export type IntegrationBinding = {
   ) => Promise<string>;
   /**
    * Sign one connection in again in the person's browser (an MCP server's
-   * whose sign-in ended); throws words when it cannot. Its actions and
-   * rules stay as they were.
+   * whose sign-in ended), and try the new sign-in before it hands `commit`
+   * the save that puts it in the earlier one's place, as `editRuns` does.
+   * When it cannot, it throws words and the earlier one stays as it was.
    */
-  signInAgain?: (id: string, signIn: IntegrationSignInHandle) => Promise<void>;
+  signInAgain?: (
+    id: string,
+    signIn: IntegrationSignInHandle,
+    commit: (save: () => void) => void,
+  ) => Promise<void>;
   /**
    * Sign in where the person signs in in their own browser (Google's
    * loopback sign-in) and answer the connection's id once it comes back;
@@ -628,7 +642,11 @@ export type IntegrationBinding = {
   ) => Promise<void>;
   /** A key field of the binding's own that a kept secret can be given to. */
   keyField?: IntegrationKeyField;
-  /** Forget the connection's sign-in, and tell the place to forget it where it can. */
+  /**
+   * Forget the connection's sign-in, and tell the place to forget it where it
+   * can. An `IntegrationRefusal` keeps the row and says why; any other failure
+   * leaves it forgotten here.
+   */
   remove: (id: string) => void | Promise<void>;
   /** Refresh action facts before the service checks a grant (MCP can change tools). */
   prepare?: (id: string) => Promise<void>;
@@ -672,6 +690,15 @@ export type IntegrationBinding = {
     action: string,
     input: unknown,
   ) => Promise<{ words: string } | { refused: IntegrationAnswer } | undefined>;
+  /**
+   * Better words for a place Always allow here kept, by its scope's key and
+   * the words it has, where the place itself must be asked for the name
+   * (`KeptPlaceNames`). Answering nothing, the kept words stand.
+   */
+  keptScopeWords?: (
+    id: string,
+    kept: { scope: string; words: string },
+  ) => Promise<string | undefined>;
   /** Look for one event since the cursor (null: start from now). */
   look?: (
     id: string,
