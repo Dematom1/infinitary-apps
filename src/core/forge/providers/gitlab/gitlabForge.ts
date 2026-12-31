@@ -981,14 +981,9 @@ export class GitLabForge implements Forge {
     rootProjectId: number | undefined,
   ): Promise<boolean> {
     if (child.project_id === undefined) return true;
-    if (rootProjectId !== undefined) return child.project_id === rootProjectId;
-    // A failed read of the project must not fail the whole reading: the child is followed, and its
-    // own read marks the reading incomplete if it cannot be made.
-    const own = await this.read(this.projectPath()).then(
-      (project) => (project as { id?: number } | null)?.id,
-      () => undefined,
-    );
-    return own === undefined || child.project_id === own;
+    const own =
+      rootProjectId ?? ((await this.read(this.projectPath())) as { id?: number } | null)?.id;
+    return child.project_id === own;
   }
 
   private pipelineProject(pipeline: { project_id?: number }): string {

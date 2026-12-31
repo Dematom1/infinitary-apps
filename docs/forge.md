@@ -4221,7 +4221,11 @@ and to declare the version passed where its changes rightly leave a check out (`
 **Where no check names its workflow, jobs are compared by name.**
 The record also keeps the names of the jobs the last finished batch ran (`BatchRecord.jobs`), from the names a reading of a batch gives (`ForgeChecks.jobs`):
 
-- On GitLab, each job of the version's pipelines, its trigger jobs and the jobs of the child pipelines they start (named `trigger › job`) included, without the kind of pipeline its check's name may carry, such as `[branch]`.
+- On GitLab,
+  each job of the version's pipelines,
+  its trigger jobs and the jobs of the child pipelines they start (named `trigger › job`) included,
+  without the kind of pipeline its check's name may carry,
+  such as `[branch]`.
 - On Bitbucket Cloud, each step of the version's pipelines in this repository, read once no check is running.
   The build statuses themselves name the pipeline's number and branch, so no two batches share one.
   Where Bitbucket refuses a finished pipeline for good, such as a deleted one, no name is known: nothing holds for it, and the record keeps what it had.
