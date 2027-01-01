@@ -773,9 +773,11 @@ These observations do not choose a computer, change Runs on, start a conversatio
 They are kept in memory and never load accounts or sign-ins just to answer a reading.
 The shared feed samples every two seconds while crew work goes on - a crewmate's turn or background work, a local declared run, or a work computer's line that lists a run or owes a move its answer - even with no screen subscriber; screen demand retains its existing lease, and a task record's Use cell alone, with no crew work, is sampled every four seconds ("Shared live readings" below).
 
-- `ResourceSampler` measures CPU time deltas across a window of at least 250 milliseconds, no longer than five seconds, and reports the idle fraction and logical processor count.
-  On Linux it adds the steal from `/proc/stat`, the time a virtual machine's host took back, to the total and never to idle, since Node's times leave it out (`src/core/placed/processorTimes.ts`, outside issue #2103).
-  A window whose steal does not read at both ends is measured without it, and a guest whose host reports none, such as one on Apple's Virtualization framework, reads 0.
+- `ResourceSampler` measures CPU time deltas,
+  [steal included](helper/host-steal.md),
+  across a window of at least 250 milliseconds,
+  no longer than five seconds,
+  and reports the idle fraction and logical processor count.
   A read within five seconds of the previous endpoint reuses that endpoint and measures the whole interval, finishing the minimum window if needed.
   The first read or one after a longer quiet spell takes a fresh quarter-second window.
   A timer can wake before its millisecond, so the sampler waits again until the window is finished, never reading an early wake as an interrupted window.

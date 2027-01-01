@@ -2,29 +2,32 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as platform from "../platform";
 import { ResourceSampler } from "./resourceSampler";
 
-const linux = vi.hoisted(() => ({
-  cpus: [] as { user: number; nice: number; sys: number; idle: number; irq: number }[][],
-  stat: [] as (string | undefined)[],
-}));
+/** One end of a window: what Node lists, and the text of /proc/stat where it reads. */
+type End = {
+  node: { user: number; nice: number; sys: number; idle: number; irq: number }[];
+  stat?: string;
+};
+const linux = vi.hoisted(() => ({ end: undefined as End | undefined }));
 vi.mock("node:os", async (load) => ({
   ...(await load<typeof import("node:os")>()),
-  cpus: () => linux.cpus.shift()?.map((times) => ({ model: "Recorded CPU", speed: 0, times })),
+  cpus: () => linux.end?.node.map((times) => ({ model: "Recorded CPU", speed: 0, times })),
 }));
-vi.mock("node:fs", async (load) => {
-  const real = await load<typeof import("node:fs")>();
-  const readFileSync = ((...given: Parameters<typeof real.readFileSync>) => {
-    if (given[0] !== "/proc/stat") return real.readFileSync(...given);
-    const text = linux.stat.shift();
-    if (text === undefined) throw new Error("ENOENT: no such file or directory, open '/proc/stat'");
-    return text;
-  }) as typeof real.readFileSync;
-  return { ...real, readFileSync };
+vi.mock("node:fs/promises", async (load) => {
+  const real = await load<typeof import("node:fs/promises")>();
+  const readFile = (async (...given: Parameters<typeof real.readFile>) => {
+    if (given[0] !== "/proc/stat") return real.readFile(...given);
+    if (linux.end?.stat === undefined) throw new Error("ENOENT: no such file, open '/proc/stat'");
+    return linux.end.stat;
+  }) as typeof real.readFile;
+  return { ...real, readFile };
 });
 
 /**
  * Recorded in a Linux 6.1 KVM guest with two processors, on a host running more
- * than it has processors for: both ends of one window, from Node and from
- * /proc/stat. Idle grew by 4,620 ms, Node's other times by 810 ms and steal by 2,880 ms.
+ * than it has processors for: both ends of one window, from Node and, a moment
+ * later, from /proc/stat. In /proc/stat idle grew by 4,610 ms, the other times
+ * Node lists by 790 ms and steal by 2,880 ms; in Node's reading idle grew by
+ * 4,620 ms and the rest by 810 ms.
  */
 const first = {
   node: [
@@ -48,22 +51,18 @@ cpu1 212 0 121 1355 0 0 0 876 0 0
 ctxt 53391
 `,
 };
-const WITH_STEAL = 4620 / 8310;
-const WITHOUT_STEAL = 4620 / 5430;
+const NODE_SHARE = 4620 / (4620 + 810);
 
-async function idleShare(
-  stat: (string | undefined)[],
-  on: NodeJS.Platform = "linux",
-): Promise<number | undefined> {
+async function idleShare(from: End, to: End, on: NodeJS.Platform = "linux") {
   vi.spyOn(platform, "hostPlatform").mockReturnValue(on);
-  linux.cpus = [first.node, last.node];
-  linux.stat = stat;
+  linux.end = from;
   let clock = 0;
   const reading = await new ResourceSampler({
     memory: () => ({ totalBytes: 8 * 1024 ** 3, freeBytes: 3 * 1024 ** 3 }),
     now: () => clock,
     wait: async (ms) => {
       clock += ms;
+      linux.end = to;
     },
   }).read();
   return reading.status === "sampled" ? reading.cpu.idleFraction : undefined;
@@ -77,20 +76,25 @@ describe("a computer whose host takes processor time back", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("counts the steal Linux reports in the total, never as idle", async () => {
-    expect(await idleShare([first.stat, last.stat])).toBeCloseTo(WITH_STEAL, 10);
+    expect(await idleShare(first, last)).toBeCloseTo(4610 / (4610 + 790 + 2880), 10);
   });
 
   // The maintainers' answer on the issue: keep the current reading when the counter is unavailable.
-  it("reads as before where no steal is reported", async () => {
-    const old = (stat: string) => stat.replace(/^(cpu\d(?: \d+){7}).*$/gm, "$1");
-    expect(old(last.stat)).toContain("cpu1 212 0 121 1355 0 0 0\n");
-    expect(await idleShare([old(first.stat), old(last.stat)])).toBeCloseTo(WITHOUT_STEAL, 10);
-    expect(await idleShare([undefined, undefined])).toBeCloseTo(WITHOUT_STEAL, 10);
-    expect(await idleShare([first.stat, last.stat], "darwin")).toBeCloseTo(WITHOUT_STEAL, 10);
+  it("reads as Node does where no steal is reported", async () => {
+    const unread = ({ node }: End): End => ({ node });
+    expect(await idleShare(unread(first), unread(last))).toBeCloseTo(NODE_SHARE, 10);
+    // A kernel before 2.6.11 ends each line before the steal field.
+    const old = ({ node, stat }: typeof first): End => ({
+      node,
+      stat: stat.replace(/^(cpu\d(?: \d+){7}).*$/gm, "$1"),
+    });
+    expect(old(last).stat).toContain("cpu1 212 0 121 1355 0 0 0\n");
+    expect(await idleShare(old(first), old(last))).toBeCloseTo(NODE_SHARE, 10);
+    expect(await idleShare(first, last, "darwin")).toBeCloseTo(NODE_SHARE, 10);
   });
 
   it("leaves steal out of a window that read it at one end only", async () => {
-    expect(await idleShare([undefined, last.stat])).toBeCloseTo(WITHOUT_STEAL, 10);
-    expect(await idleShare([first.stat, undefined])).toBeCloseTo(WITHOUT_STEAL, 10);
+    expect(await idleShare({ node: first.node }, last)).toBeCloseTo(NODE_SHARE, 10);
+    expect(await idleShare(first, { node: last.node })).toBeCloseTo(4610 / (4610 + 790), 10);
   });
 });

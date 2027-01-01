@@ -29,6 +29,7 @@ import { type LineDisk, lineDiskOf } from "./lineDisk";
 import { readMachinePrograms } from "./machinePrograms";
 import { tiedMachines } from "./machineTies";
 import { machineHoldings } from "./machineTrees";
+import { type ProcessorTimes, readProcessorTimes } from "./processorTimes";
 import {
   ProcessAttribution,
   type ProcessPass,
@@ -36,7 +37,6 @@ import {
   processResources,
 } from "./processResources";
 import { processRoots } from "./processRoots";
-import { type ProcessorTimes, readProcessorTimes } from "./processorTimes";
 import { clearableFolders, readTaskSpace } from "./taskSpace";
 import { folderOwners, prefixesOf, readWorkingFolders } from "./workingFolders";
 
@@ -51,7 +51,7 @@ export type ProcessWindow = { first: ProcessReading[]; firstAt: number; elapsedM
 export type ResourceSamplerOptions = {
   /** The host supplies memory facts; core never reaches into Electron. A Mac read is async. */
   memory?: () => ResourceMemory | null | Promise<ResourceMemory | null>;
-  cpus?: () => ProcessorTimes[];
+  cpus?: () => ProcessorTimes[] | Promise<ProcessorTimes[]>;
   /** Whether someone uses this computer now; undefined where the host cannot tell. */
   someoneUsing?: () => boolean | undefined;
   /** Reads the graphics chip apart from this process; absent, no reading carries graphics figures. */
@@ -391,7 +391,7 @@ export class ResourceSampler {
       if (!reuse) await this.addGraphics(firstProcesses);
       if (firstProcesses)
         this.attribution.owners(firstProcesses, processRoots.read(), processRoots.readGroups());
-      const first = reuse ? previous.cpus : readCpus();
+      const first = reuse ? previous.cpus : await readCpus();
       const start = reuse ? previous.at : now();
       const pause = this.options.wait ?? wait;
       // Timers can wake just before their requested millisecond, more than once.
@@ -399,7 +399,7 @@ export class ResourceSampler {
       // as missing CPU information. A reused window may be finished already.
       const remaining = () => RESOURCE_SAMPLE_MS - (now() - start);
       while (remaining() > 0) await pause(Math.ceil(remaining()));
-      const last = readCpus();
+      const last = await readCpus();
       const at = now();
       const sampleMs = at - start;
       if (sampleMs < RESOURCE_SAMPLE_MS || sampleMs > RESOURCE_MAX_SAMPLE_MS)

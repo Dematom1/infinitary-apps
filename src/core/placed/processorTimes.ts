@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { type CpuInfo, cpus } from "node:os";
 import { hostPlatform } from "../platform";
 
@@ -12,25 +12,22 @@ export type ProcessorTimes = { times: CpuInfo["times"] & { steal?: number } };
 const TICK_MS = 10;
 
 /**
- * Adds each processor's steal, which Node's reading leaves out, from the text
- * of /proc/stat. Node lists the same processors in the same order; text that
- * lists others, or has no steal field, adds nothing.
+ * Every processor's times. Node's own reading leaves steal out, so on Linux all
+ * of them come from one read of /proc/stat, the file Node reads too, and from
+ * Node where that file or its steal does not read.
  */
-export function withSteal(read: ProcessorTimes[], stat: string): ProcessorTimes[] {
-  const steal = stat
+export async function readProcessorTimes(): Promise<ProcessorTimes[]> {
+  if (hostPlatform() !== "linux") return cpus();
+  const stat = await readFile("/proc/stat", "utf8").catch(() => "");
+  const read = stat
     .split("\n")
     .filter((line) => /^cpu\d/.test(line))
-    .map((line) => Number(line.split(" ")[8]) * TICK_MS);
-  if (steal.length !== read.length || !steal.every(Number.isFinite)) return read;
-  return read.map(({ times }, index) => ({ times: { ...times, steal: steal[index] } }));
-}
-
-export function readProcessorTimes(): ProcessorTimes[] {
-  const read = cpus();
-  if (hostPlatform() !== "linux") return read;
-  try {
-    return withSteal(read, readFileSync("/proc/stat", "utf8"));
-  } catch {
-    return read;
-  }
+    .map((line) => {
+      const ms = (field: number) => Number(line.split(" ")[field]) * TICK_MS;
+      return {
+        times: { user: ms(1), nice: ms(2), sys: ms(3), idle: ms(4), irq: ms(6), steal: ms(8) },
+      };
+    });
+  const whole = read.every(({ times }) => Object.values(times).every(Number.isFinite));
+  return read.length > 0 && whole ? read : cpus();
 }
