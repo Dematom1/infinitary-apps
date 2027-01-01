@@ -96,6 +96,7 @@ export class ResourceSampler {
     | {
         cpus: ProcessorTimes[];
         at: number;
+        readBy: number;
         processes: ProcessPass | undefined;
       }
     | undefined;
@@ -391,16 +392,18 @@ export class ResourceSampler {
       if (!reuse) await this.addGraphics(firstProcesses);
       if (firstProcesses)
         this.attribution.owners(firstProcesses, processRoots.read(), processRoots.readGroups());
-      const first = reuse ? previous.cpus : await readCpus();
-      const start = reuse ? previous.at : now();
+      // The line counts a run as measured by a window that began after its launch, so an
+      // end is timed before its read: a launch during the read is not yet measured.
+      const readEnd = async () => ({ at: now(), cpus: await readCpus(), readBy: now() });
+      const { at: start, cpus: first, readBy } = reuse ? previous : await readEnd();
       const pause = this.options.wait ?? wait;
       // Timers can wake just before their requested millisecond, more than once.
       // Wait until the window is finished rather than presenting an early wake
       // as missing CPU information. A reused window may be finished already.
-      const remaining = () => RESOURCE_SAMPLE_MS - (now() - start);
+      const remaining = () => RESOURCE_SAMPLE_MS - (now() - readBy);
       while (remaining() > 0) await pause(Math.ceil(remaining()));
-      const last = await readCpus();
-      const at = now();
+      const end = await readEnd();
+      const { at, cpus: last } = end;
       const sampleMs = at - start;
       if (sampleMs < RESOURCE_SAMPLE_MS || sampleMs > RESOURCE_MAX_SAMPLE_MS)
         return unknown("interrupted");
@@ -410,7 +413,7 @@ export class ResourceSampler {
       const lastProcesses = lastPass?.rows ?? null;
       const busyFraction = await this.addGraphics(lastProcesses);
       this.lastProcesses = lastProcesses;
-      this.baseline = { cpus: last, at, processes: lastPass };
+      this.baseline = { ...end, processes: lastPass };
       // Each pass's own times, never when this sample asked: a shared pass may begin later.
       const firstAt = firstPass?.beganWall ?? 0;
       const processMs = firstPass && lastPass ? lastPass.ended - firstPass.ended : 0;
