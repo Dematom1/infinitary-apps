@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "count-cpu-steal",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Heavy runs wait when a Linux virtual machine's host takes processor time back",
+      "body": "On a Linux virtual machine or cloud server, the host can take processor time back. Infinitary counted processors the computer could not really use, so it could start too many heavy runs at once or send it more tasks. Where Linux reports that time, it now counts as used.",
+      "noPicture": "Nothing new to see: the same readings count less free processor room.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

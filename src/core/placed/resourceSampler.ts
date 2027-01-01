@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { type CpuInfo, cpus } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
 import type {
   DiskObservation,
@@ -37,6 +36,7 @@ import {
   processResources,
 } from "./processResources";
 import { processRoots } from "./processRoots";
+import { type ProcessorTimes, readProcessorTimes } from "./processorTimes";
 import { clearableFolders, readTaskSpace } from "./taskSpace";
 import { folderOwners, prefixesOf, readWorkingFolders } from "./workingFolders";
 
@@ -51,7 +51,7 @@ export type ProcessWindow = { first: ProcessReading[]; firstAt: number; elapsedM
 export type ResourceSamplerOptions = {
   /** The host supplies memory facts; core never reaches into Electron. A Mac read is async. */
   memory?: () => ResourceMemory | null | Promise<ResourceMemory | null>;
-  cpus?: () => CpuInfo[];
+  cpus?: () => ProcessorTimes[];
   /** Whether someone uses this computer now; undefined where the host cannot tell. */
   someoneUsing?: () => boolean | undefined;
   /** Reads the graphics chip apart from this process; absent, no reading carries graphics figures. */
@@ -94,7 +94,7 @@ export class ResourceSampler {
   private owned: { owners: ReadonlyMap<number, string>; at: number } | undefined;
   private baseline:
     | {
-        cpus: CpuInfo[];
+        cpus: ProcessorTimes[];
         at: number;
         processes: ProcessPass | undefined;
       }
@@ -379,7 +379,7 @@ export class ResourceSampler {
       const diskTasks = this.diskTasks();
       void this.refreshDisk(diskTasks);
       this.readDaemon();
-      const readCpus = this.options.cpus ?? cpus;
+      const readCpus = this.options.cpus ?? readProcessorTimes;
       const now = this.options.now ?? (() => performance.now());
       const readProcess = this.options.processes;
       const previous = this.baseline;
@@ -454,9 +454,12 @@ export class ResourceSampler {
         const before = first[index]?.times;
         const after = last[index]?.times;
         if (!before || !after) return unknown("interrupted");
+        // Steal counts from the system's start, so an end without it leaves it out of the window.
+        const stolen =
+          before.steal === undefined || after.steal === undefined ? 0 : after.steal - before.steal;
+        const fields = ["user", "nice", "sys", "idle", "irq"] as const;
         let cpuTotal = 0;
-        for (const field of ["user", "nice", "sys", "idle", "irq"] as const) {
-          const delta = after[field] - before[field];
+        for (const delta of [...fields.map((field) => after[field] - before[field]), stolen]) {
           if (!Number.isFinite(delta) || delta < 0) return unknown("interrupted");
           cpuTotal += delta;
         }
